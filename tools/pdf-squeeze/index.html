@@ -274,8 +274,8 @@ footer p{margin:0 0 6px;max-width:68ch}
     </div>
     <div class="scanopts">
       <label><input type="checkbox" id="scAuto" checked> Auto crop to page edges</label>
-      <label>Default look
-        <select id="scFilter" aria-label="Default look for new pages">
+      <label>Look
+        <select id="scFilter" aria-label="Look for all pages">
           <option value="magic">Magic Color</option>
           <option value="noshadow">No Shadow</option>
           <option value="original">Original</option>
@@ -1520,7 +1520,17 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
   $('scAuto').checked = store.get('auto', '1') === '1';
   $('scAuto').addEventListener('change', e => store.set('auto', e.target.checked ? '1' : '0'));
   $('scFilter').value = store.get('filter', 'magic');
-  $('scFilter').addEventListener('change', e => store.set('filter', e.target.value));
+  $('scFilter').addEventListener('change', e => {
+    const f = e.target.value;
+    store.set('filter', f);
+    // Apply the chosen look to every page already scanned, not just to new ones.
+    const changed = pages.filter(p => p.filter !== f).map(p => [p, p.filter]);
+    if (!changed.length) return;
+    changed.forEach(([p]) => { p.filter = f; queueRender(p); });
+    snack(`${FILTER_NAMES[f]} applied to ${changed.length} page${changed.length > 1 ? 's' : ''}.`, {
+      action(){ changed.forEach(([p, old]) => { p.filter = old; queueRender(p); }); }
+    });
+  });
 
   function baseName(){
     const v = ($('exName').value || '').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\.(pdf|jpe?g)$/i, '');
