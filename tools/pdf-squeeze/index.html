@@ -277,6 +277,7 @@ footer p{margin:0 0 6px;max-width:68ch}
       <label>Default look
         <select id="scFilter" aria-label="Default look for new pages">
           <option value="magic">Magic Color</option>
+          <option value="noshadow">No Shadow</option>
           <option value="original">Original</option>
           <option value="lighten">Lighten</option>
           <option value="gray">Grayscale</option>
@@ -413,7 +414,7 @@ footer p{margin:0 0 6px;max-width:68ch}
   </div>
   <div class="tools" id="edEnhTools" hidden>
     <div class="chips" id="edFilters" role="group" aria-label="Look">
-      <button data-f="magic">Magic Color</button><button data-f="original">Original</button><button data-f="lighten">Lighten</button><button data-f="gray">Grayscale</button><button data-f="bw">Black &amp; White</button>
+      <button data-f="magic">Magic Color</button><button data-f="noshadow">No Shadow</button><button data-f="original">Original</button><button data-f="lighten">Lighten</button><button data-f="gray">Grayscale</button><button data-f="bw">Black &amp; White</button>
     </div>
     <div class="sliders">
       <label>Brightness <input type="range" id="edBright" min="-50" max="50" value="0"></label>
@@ -1098,7 +1099,7 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
         if (r.sup < 0.35 || r.con < 6){ ok = false; break; }
         supLen += r.sup * r.len; lenSum += r.len; conSum += r.con; minCon = Math.min(minCon, r.con);
       }
-      if (!ok || nb > 2) continue;
+      if (!ok || nb > 1) continue;
       const cover = supLen / lenSum, meanCon = conSum / 4;
       if (cover < 0.5) continue;
       const corners = Math.pow(A.score * B.score * C.score * D.score, 0.25);
@@ -1147,11 +1148,11 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
     return best.map(([px, py]) => [clamp(px / s, 0, W), clamp(py / s, 0, H)]);
   }
 
-  // Find the page: straight-edge search first; the older bright-region method is the fallback.
+  // Find the page by its straight edges.
   function detectCorners(src){
     let q = null;
     try { q = detectQuad(src); } catch(e){ console.error(e); }
-    return q || detectCornersBlob(src);
+    return q || fullCorners(src.width, src.height);   // no clear outline: keep the whole photo (e.g. an already-cropped scan)
   }
 
   // Fallback: bright, low-saturation region; take its largest connected blob and its four extreme corners.
@@ -1211,57 +1212,244 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
     return pts;
   }
 
-  // Shadow removal: divide by an estimate of the paper's lighting, then shape the look.
-  function enhance(c, filter, bright, contrast){
-    const w = c.width, h = c.height, ctx = c.getContext('2d', {willReadFrequently:true});
-    const img = ctx.getImageData(0, 0, w, h), d = img.data;
-    let bg = null;
-    if (filter !== 'original'){
-      const sw = Math.max(4, Math.round(w/40)), sh = Math.max(4, Math.round(h/40));
-      const s = mk(sw, sh), sx = s.getContext('2d', {willReadFrequently:true});
-      sx.imageSmoothingQuality = 'high'; sx.drawImage(c, 0, 0, sw, sh);
-      const sd = sx.getImageData(0, 0, sw, sh), a = sd.data, copy = new Uint8ClampedArray(a);
-      for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++){
-        let r = 0, g = 0, b = 0;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){
-          const xx = clamp(x+dx, 0, sw-1), yy = clamp(y+dy, 0, sh-1), q = (yy*sw + xx)*4;
-          if (copy[q] > r) r = copy[q]; if (copy[q+1] > g) g = copy[q+1]; if (copy[q+2] > b) b = copy[q+2];
-        }
-        const q = (y*sw + x)*4; a[q] = r; a[q+1] = g; a[q+2] = b;
+  // ---------------------------------------------------------------------------
+  // Scan colour engine.
+  // 1. Lighting map: per block, a high percentile of brightness (the paper, not the ink), closed and
+  //    smoothed into a soft field. Dividing by it removes shadows, vignetting and uneven light.
+  // 2. Paper white balance from the brightest, paper-like pixels, so a warm or blue cast becomes white.
+  // 3. Per look: black/white points, an ink-darkening curve, chroma kept or boosted (pen, stamps, logos),
+  //    and an unsharp mask on brightness for crisp text. Black & White uses a local (Sauvola) threshold.
+  // ---------------------------------------------------------------------------
+  function boxBlur(src, dst, tmp, w, h, r){
+    if (r < 1){ dst.set(src); return dst; }
+    const win = 2*r + 1;
+    for (let y = 0; y < h; y++){
+      const o = y*w; let acc = 0;
+      for (let k = -r; k <= r; k++) acc += src[o + Math.min(w-1, Math.max(0, k))];
+      for (let x = 0; x < w; x++){
+        tmp[o + x] = acc / win;
+        acc += src[o + Math.min(w-1, x + r + 1)] - src[o + Math.max(0, x - r)];
       }
-      sx.putImageData(sd, 0, 0);
-      const bc = mk(w, h), bx = bc.getContext('2d', {willReadFrequently:true});
-      bx.imageSmoothingQuality = 'high'; bx.drawImage(s, 0, 0, w, h);
-      bg = bx.getImageData(0, 0, w, h).data; bc.width = 0;
     }
-    const cf = (100 + contrast) / 100, bo = bright * 2.2;
-    for (let i = 0; i < d.length; i += 4){
-      const r0 = d[i], g0 = d[i+1], b0 = d[i+2];
-      let r = r0, g = g0, b = b0;
-      if (bg){
-        r = Math.min(255, r*255 / Math.max(bg[i], 24));
-        g = Math.min(255, g*255 / Math.max(bg[i+1], 24));
-        b = Math.min(255, b*255 / Math.max(bg[i+2], 24));
+    for (let x = 0; x < w; x++){
+      let acc = 0;
+      for (let k = -r; k <= r; k++) acc += tmp[Math.min(h-1, Math.max(0, k))*w + x];
+      for (let y = 0; y < h; y++){
+        dst[y*w + x] = acc / win;
+        acc += tmp[Math.min(h-1, y + r + 1)*w + x] - tmp[Math.max(0, y - r)*w + x];
       }
-      if (filter === 'magic'){
-        r = (r - 38) * 1.18; g = (g - 38) * 1.18; b = (b - 38) * 1.18;
-        const Lm = 0.299*r + 0.587*g + 0.114*b;
-        r = Lm + (r - Lm)*1.3; g = Lm + (g - Lm)*1.3; b = Lm + (b - Lm)*1.3;
-      } else if (filter === 'lighten'){
-        r = r*0.65 + r0*0.35 + 14; g = g*0.65 + g0*0.35 + 14; b = b*0.65 + b0*0.35 + 14;
-      } else if (filter === 'gray'){
-        const Lg = (0.299*r + 0.587*g + 0.114*b - 30) * 1.15;
-        r = g = b = Lg;
-      } else if (filter === 'bw'){
-        const Lb = 0.299*r + 0.587*g + 0.114*b;
-        const v = Lb < 172 - bo + contrast*0.6 ? 0 : 255;
-        d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
-        continue;
+    }
+    return dst;
+  }
+  function gridMorph(a, gw, gh, r, useMax){
+    const out = new Float32Array(a.length), tmp = new Float32Array(a.length);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++){
+      let v = useMax ? -1e9 : 1e9;
+      for (let k = -r; k <= r; k++){ const xx = Math.min(gw-1, Math.max(0, x+k)), t = a[y*gw + xx]; v = useMax ? Math.max(v, t) : Math.min(v, t); }
+      tmp[y*gw + x] = v;
+    }
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++){
+      let v = useMax ? -1e9 : 1e9;
+      for (let k = -r; k <= r; k++){ const yy = Math.min(gh-1, Math.max(0, y+k)), t = tmp[yy*gw + x]; v = useMax ? Math.max(v, t) : Math.min(v, t); }
+      out[y*gw + x] = v;
+    }
+    return out;
+  }
+  const LOOKS = {
+    //        lift shadows   black pt   white pt  ink curve  colour  sharpen  paper clean-up from
+    magic:   {flat: 1,     bp: 1,     wp: 0.9,  gamma: 1.6,  sat: 1.5,  sharp: 0.85, knee: 0.9},
+    noshadow:{flat: 1,     bp: 0.35,  wp: 0.97, gamma: 1.05, sat: 1.12, sharp: 0.35, knee: 0.9},
+    lighten: {flat: 0.85,  bp: 0.5,   wp: 0.9,  gamma: 0.9,  sat: 1.15, sharp: 0.45, knee: 0.9},
+    gray:    {flat: 1,     bp: 1,     wp: 0.9,  gamma: 1.55, sat: 0,    sharp: 0.9,  knee: 0.9}
+  };
+
+  function enhance(c, filter, bright, contrast){
+    const w = c.width, h = c.height, N = w*h, ctx = c.getContext('2d', {willReadFrequently: true});
+    const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    const finish = (v) => (v - 0.5) * (1 + contrast / 60) + 0.5 + bright / 120;
+
+    if (filter === 'original'){
+      if (bright || contrast){
+        for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i+k] = finish(d[i+k] / 255) * 255;
+        ctx.putImageData(img, 0, 0);
       }
-      d[i]   = (r - 128)*cf + 128 + bo;
-      d[i+1] = (g - 128)*cf + 128 + bo;
-      d[i+2] = (b - 128)*cf + 128 + bo;
-      d[i+3] = 255;
+      return c;
+    }
+
+    // --- 1. lighting map ---------------------------------------------------
+    const Y0 = new Float32Array(N);
+    for (let i = 0, j = 0; i < N; i++, j += 4) Y0[i] = 0.299*d[j] + 0.587*d[j+1] + 0.114*d[j+2];
+    const bs = Math.max(4, Math.round(Math.max(w, h) / 150)), gw = Math.ceil(w / bs), gh = Math.ceil(h / bs);
+    const NB = gw*gh, G = new Float32Array(NB), spread = new Float32Array(NB), cr = new Float32Array(NB), cg = new Float32Array(NB), hist = new Uint32Array(64);
+    for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++){
+      hist.fill(0); let n = 0;
+      const y1 = Math.min(h, (by+1)*bs), x1 = Math.min(w, (bx+1)*bs);
+      for (let y = by*bs; y < y1; y++) for (let x = bx*bs; x < x1; x++){ hist[Math.min(63, Y0[y*w + x] >> 2)]++; n++; }
+      let acc = 0, p50 = -1, p90 = 63;   // 90th percentile: the paper even in a busy block
+      for (let b = 0; b < 64; b++){ acc += hist[b]; if (p50 < 0 && acc >= n*0.5) p50 = b; if (acc >= n*0.9){ p90 = b; break; } }
+      const k = by*gw + bx;
+      G[k] = p90*4 + 2; spread[k] = (p90 - p50) / Math.max(1, p90);
+      // colour of the bright half of the block (the paper there), as chromaticity
+      let r = 0, g = 0, b = 0;
+      const lim = p50 * 4;
+      for (let y = by*bs; y < y1; y++) for (let x = bx*bs; x < x1; x++){ const i = y*w + x; if (Y0[i] >= lim){ const j = i*4; r += d[j]; g += d[j+1]; b += d[j+2]; } }
+      const sum = r + g + b || 1; cr[k] = r / sum; cg[k] = g / sum;
+    }
+    // Which blocks are plain paper? Bright half has the page's usual paper tint and the block is not a
+    // picture or a filled area. Only those teach the lighting map; the rest is filled in from around them.
+    const med = a => { const t = Float32Array.from(a).sort(); return t[t.length >> 1]; };
+    const pr = med(cr), pg = med(cg);
+    const isPaper = new Uint8Array(NB); let nPaper = 0;
+    for (let k = 0; k < NB; k++){
+      if (spread[k] < 0.16 && Math.hypot(cr[k] - pr, cg[k] - pg) < 0.035){ isPaper[k] = 1; nPaper++; }
+    }
+    // Drop "paper" blocks much darker than the paper around them (smooth patches inside a photo).
+    if (nPaper > NB * 0.12){
+      const R = 6, keep = new Uint8Array(NB), vals = [];
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++){
+        const k = y*gw + x; if (!isPaper[k]) continue;
+        vals.length = 0;
+        for (let yy = Math.max(0, y-R); yy <= Math.min(gh-1, y+R); yy += 2) for (let xx = Math.max(0, x-R); xx <= Math.min(gw-1, x+R); xx += 2){ const q = yy*gw + xx; if (isPaper[q]) vals.push(G[q]); }
+        vals.sort((a, b) => a - b);
+        const ref = vals[Math.floor(vals.length * 0.75)] || G[k];
+        if (G[k] >= ref * 0.78) keep[k] = 1;
+      }
+      nPaper = 0; for (let k = 0; k < NB; k++){ isPaper[k] = keep[k]; nPaper += keep[k]; }
+    }
+    let F = G;
+    if (nPaper > NB * 0.12 && nPaper < NB){
+      F = new Float32Array(NB); const known = isPaper.slice();
+      for (let k = 0; k < NB; k++) if (known[k]) F[k] = G[k];
+      for (let it = 0, left = NB - nPaper; left > 0 && it < gw + gh; it++){
+        const add = [];
+        for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++){
+          const k = y*gw + x; if (known[k]) continue;
+          let s2 = 0, c2 = 0;
+          if (x > 0 && known[k-1]){ s2 += F[k-1]; c2++; } if (x < gw-1 && known[k+1]){ s2 += F[k+1]; c2++; }
+          if (y > 0 && known[k-gw]){ s2 += F[k-gw]; c2++; } if (y < gh-1 && known[k+gw]){ s2 += F[k+gw]; c2++; }
+          if (c2) add.push(k, s2 / c2);
+        }
+        for (let q = 0; q < add.length; q += 2){ F[add[q]] = add[q+1]; known[add[q]] = 1; left--; }
+        if (!add.length) break;
+      }
+    }
+    // Close (remove leftover dark headings and boxes), then smooth into a soft field.
+    F = gridMorph(gridMorph(F, gw, gh, 2, true), gw, gh, 2, false);
+    const t1 = new Float32Array(F.length), F2 = new Float32Array(F.length);
+    boxBlur(F, F2, t1, gw, gh, 2); boxBlur(F2, F, t1, gw, gh, 2);
+    const sorted = Float32Array.from(F).sort();
+    const P = Math.max(40, sorted[Math.floor(sorted.length * 0.97)]);
+    // Upsampled per-pixel gain (bilinear), with a cap so dark content is not lifted to grey.
+    const L = LOOKS[filter] || LOOKS.magic, flat = filter === 'bw' ? 1 : L.flat;
+    const gain = new Float32Array(N);
+    for (let y = 0; y < h; y++){
+      const fy = Math.min(gh - 1, Math.max(0, (y + 0.5) / bs - 0.5)), y0 = Math.floor(fy), y1 = Math.min(gh-1, y0+1), wy = fy - y0;
+      for (let x = 0; x < w; x++){
+        const fx = Math.min(gw - 1, Math.max(0, (x + 0.5) / bs - 0.5)), x0 = Math.floor(fx), x1 = Math.min(gw-1, x0+1), wx = fx - x0;
+        const f = (F[y0*gw+x0]*(1-wx) + F[y0*gw+x1]*wx)*(1-wy) + (F[y1*gw+x0]*(1-wx) + F[y1*gw+x1]*wx)*wy;
+        const g = Math.min(nPaper > NB * 0.12 ? 6 : 3, 255 / Math.max(1, f));               // lift shadows to paper white
+        gain[y*w + x] = 1 + (g - 1) * flat;
+      }
+    }
+
+    // --- 2. paper white balance ----------------------------------------------
+    let sr = 0, sg = 0, sb = 0, sn = 0;
+    for (let i = 0, j = 0; i < N; i += 3, j += 12){
+      const yy = Y0[i] * gain[i];
+      if (yy > 215){ sr += d[j]*gain[i]; sg += d[j+1]*gain[i]; sb += d[j+2]*gain[i]; sn++; }
+    }
+    let wb = [1, 1, 1];
+    if (sn > 50){
+      const mr = sr/sn, mg = sg/sn, mb = sb/sn, my = 0.299*mr + 0.587*mg + 0.114*mb;
+      wb = [my/mr, my/mg, my/mb].map(v => Math.min(1.35, Math.max(0.75, v)));
+    }
+
+    // --- 3. normalised colour, then the look ------------------------------------
+    // Ycur holds normalised brightness (0..255+); chroma kept in d as offsets later.
+    const Yn = Y0;  // reuse buffer
+    for (let i = 0, j = 0; i < N; i++, j += 4){
+      const g = gain[i];
+      const r = d[j]*g*wb[0], gg = d[j+1]*g*wb[1], b = d[j+2]*g*wb[2];
+      d[j] = Math.min(255, r); d[j+1] = Math.min(255, gg); d[j+2] = Math.min(255, b);
+      Yn[i] = 0.299*r + 0.587*gg + 0.114*b;
+    }
+    const Yt0 = new Float32Array(N);
+    // Where the light was boosted a lot (deep shadow), smooth the boosted grain a little.
+    {
+      const bl = new Float32Array(N), t2 = new Float32Array(N);
+      boxBlur(Yn, t2, bl, w, h, 1); boxBlur(t2, bl, Yt0, w, h, 1);
+      for (let i = 0; i < N; i++){
+        const a = gain[i] > 1.8 ? Math.min(0.9, (gain[i] - 1.8) / 1.4) : 0;
+        if (a > 0){
+          const nv = Yn[i] + (bl[i] - Yn[i]) * a, f = Yn[i] > 0 ? nv / Yn[i] : 1, j = i*4;
+          Yn[i] = nv; d[j] = Math.min(255, d[j]*f); d[j+1] = Math.min(255, d[j+1]*f); d[j+2] = Math.min(255, d[j+2]*f);
+        }
+      }
+    }
+    const tmp = gain;   // reuse buffer
+
+    if (filter === 'bw'){
+      // Sauvola threshold on the shadow-free brightness, with soft (anti-aliased) edges.
+      const sm = new Float32Array(N); boxBlur(Yn, sm, tmp, w, h, 1);
+      const r = Math.max(7, Math.round(Math.min(w, h) / 45));
+      const mean = new Float32Array(N), sq = new Float32Array(N);
+      for (let i = 0; i < N; i++) sq[i] = sm[i]*sm[i];
+      boxBlur(sm, mean, tmp, w, h, r);
+      const msq = Yn; boxBlur(sq, msq, tmp, w, h, r);
+      const k = 0.2 - contrast / 400, soft = Math.max(1.5, 7 - contrast / 10), lift = bright * 1.2;
+      for (let i = 0, j = 0; i < N; i++, j += 4){
+        const m = mean[i], s = Math.sqrt(Math.max(0, msq[i] - m*m));
+        let T = m * (1 + k * (s / 128 - 1)) - lift;
+        T = Math.min(T, 232);                         // anything this bright is paper
+        // Large dark areas (logos, filled boxes) stay solid instead of turning into outlines.
+        T = Math.max(T, 118 - lift);
+        const v = Math.max(0, Math.min(1, (sm[i] - T + soft) / (2*soft)));
+        d[j] = d[j+1] = d[j+2] = v * 255; d[j+3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return c;
+    }
+
+    // Black and white points from the brightness histogram.
+    const hh = new Uint32Array(256); let cnt = 0;
+    for (let i = 0; i < N; i += 5){ hh[Math.min(255, Yn[i] | 0)]++; cnt++; }
+    const pct = p => { let a = 0, t = cnt * p; for (let b = 0; b < 256; b++){ a += hh[b]; if (a >= t) return b; } return 255; };
+    const ink = Math.min(110, pct(0.006));
+    const B = ink * L.bp, W = Math.max(B + 60, 255 * L.wp);
+    const Yt = new Float32Array(N);
+    for (let i = 0; i < N; i++){
+      let t = (Yn[i] - B) / (W - B);
+      t = t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(t, L.gamma);
+      // Paper clean-up: grain and faint blotches just under white go to clean white.
+      if (t > L.knee){ const k1 = (L.knee + 1) / 2; t = t >= k1 ? 1 : L.knee + (t - L.knee) * (1 - L.knee) / (k1 - L.knee); }
+      Yt[i] = t;
+    }
+    // Unsharp mask on brightness: crisp strokes without colour fringes.
+    if (L.sharp > 0){
+      const bl = new Float32Array(N), rad = Math.max(1, Math.round(Math.max(w, h) / 1400));
+      boxBlur(Yt, bl, tmp, w, h, rad);
+      for (let i = 0; i < N; i++) Yt[i] = Yt[i] + L.sharp * (Yt[i] - bl[i]);
+    }
+    // Colour noise: take colour (not detail) from a lightly blurred copy, as cameras do.
+    const cb = new Float32Array(N), crr = new Float32Array(N);
+    if (L.sat > 0){
+      for (let i = 0, j = 0; i < N; i++, j += 4){ cb[i] = d[j+2] - Yn[i]; crr[i] = d[j] - Yn[i]; }
+      boxBlur(cb, Yt0, tmp, w, h, 1); cb.set(Yt0); boxBlur(crr, Yt0, tmp, w, h, 1); crr.set(Yt0);
+    }
+    const scale = 1 / (W - B);
+    for (let i = 0, j = 0; i < N; i++, j += 4){
+      let y = finish(Yt[i]);
+      y = y < 0 ? 0 : y > 1 ? 1 : y;
+      if (L.sat === 0){ d[j] = d[j+1] = d[j+2] = y * 255; d[j+3] = 255; continue; }
+      // Chroma, scaled with the same stretch, faded out towards white so paper stays clean.
+      const yn = Yn[i];
+      const fade = y > 0.9 ? Math.max(0, (1 - y) / 0.1) : 1;
+      const cs = L.sat * scale * fade * 255;
+      const dr = crr[i], db = cb[i], dg = -(0.299*dr + 0.114*db) / 0.587;
+      d[j]   = (y + dr / 255 * cs) * 255;
+      d[j+1] = (y + dg / 255 * cs) * 255;
+      d[j+2] = (y + db / 255 * cs) * 255;
+      d[j+3] = 255;
     }
     ctx.putImageData(img, 0, 0);
     return c;
@@ -1316,7 +1504,7 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
   const SIZES = {a4:[595.28, 841.89], letter:[612, 792]};
   const MARG = {none:0, small:18, normal:36};
   const QUAL = {high:{max:2000, q:0.9, raw:true}, medium:{max:1600, q:0.75}, small:{max:1200, q:0.6}};
-  const FILTER_NAMES = {magic:'Magic Color', original:'Original', lighten:'Lighten', gray:'Grayscale', bw:'Black & White'};
+  const FILTER_NAMES = {magic:'Magic Color', noshadow:'No Shadow', original:'Original', lighten:'Lighten', gray:'Grayscale', bw:'Black & White'};
   let pages = [], pid = 0, renderChain = Promise.resolve(), exporting = false;
 
   const opt = { size:'a4', margin:'small', qual:'high', layout:'single', wm:'' };
