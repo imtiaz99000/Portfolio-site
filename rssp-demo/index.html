@@ -5,19 +5,19 @@
 <meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RSSP Business Tracker · Demo</title>
-<link rel="canonical" href="https://www.imtiazkarim.com/rssp-demo/">
 <meta name="description" content="Live demo of the RSSP Business Tracker built by Mohd Imtiaz Karim: a daily sales, field force, SIM stock and bike operations dashboard. All data is made up.">
 <meta property="og:title" content="RSSP Business Tracker · Demo">
 <meta property="og:description" content="A daily telecom field operations dashboard, shown with made-up data.">
-<meta property="og:image" content="https://www.imtiazkarim.com/rssp-demo/og.png">
+<meta property="og:image" content="https://imtiazkarim.com/rssp-demo/og.png">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#C62832">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=21a0dcd5">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="app.css?v=7825be48">
 <style>.demobar{background:#1f2430;color:#fff;font:600 14px/1.45 "Source Sans 3",system-ui,sans-serif;padding:9px 0}.demobar b{color:#ffd166}.demobar a{color:#fff;text-decoration:underline;text-underline-offset:3px;margin-left:4px}</style>
 <script>
 /* Demo mode: no server. /api/data is answered from the bundled made-up data; every other API call gets an empty reply. */
@@ -35,7 +35,6 @@
   try{localStorage.removeItem('adminKey');localStorage.setItem('seenDev','1')}catch(e){}
 })();
 </script>
-<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <div class="demobar" data-noi18n><div class="wrap"><b>Demo with made-up data.</b> Every RSSP, person and number here is invented. The real tracker runs on live Robi data behind a team PIN. <a href="/">Back to Mohd Imtiaz Karim</a></div></div>
@@ -71,6 +70,7 @@
       <button class="tab" role="tab" data-tab="dcm" aria-selected="false" id="dcmTab" hidden>DCM KPI</button>
       <button class="tab" role="tab" data-tab="bank" aria-selected="false" id="bankTab" hidden>Data Bank</button>
       <button class="tab" role="tab" data-tab="iddb" aria-selected="false" id="iddbTab" hidden>ID Database</button>
+      <button class="tab" role="tab" data-tab="util" aria-selected="false" id="utilTab" hidden>RSSP Utility Bill</button>
       <button class="tab" role="tab" data-tab="visits" aria-selected="false" id="visTab" hidden>Visitors</button>
       <button class="tab" role="tab" data-tab="brief" aria-selected="false">Morning Brief</button>
       <button class="tab" role="tab" data-tab="board" aria-selected="false">Leaderboard</button>
@@ -100,15 +100,15 @@
   <button class="more" id="adminLink" hidden>Admin</button>
   <div class="panel" id="adminBox" hidden style="display:grid;gap:8px;max-width:420px;width:100%">
     <b>Admin sign-in</b><span class="note">Only the tracker owner can upload files and set targets.</span>
-    <div class="addrow"><input id="adminIn" type="password" placeholder="Admin key" aria-label="Admin key"><button class="btn" id="adminBtn">Sign in</button></div>
+    <form class="addrow" id="adminForm" autocomplete="on"><input type="text" name="username" autocomplete="username" value="rssp-admin" hidden aria-hidden="true" tabindex="-1"><input id="adminIn" name="password" type="password" autocomplete="current-password" placeholder="Admin key" aria-label="Admin key"><button class="btn" id="adminBtn" type="submit">Sign in</button></form>
     <div class="status" id="adminStatus" role="status"></div>
   </div>
 </footer>
 <div class="tip" id="tip" hidden></div>
 
-<script src="agg.js?v=54d19e3f"></script>
+<script src="agg.js?v=8804d778"></script>
 
-<script src="app.js?v=1b379add"></script>
+<script src="app.js?v=dcdd2b05"></script>
 
 </body>
 </html>

@@ -59,7 +59,7 @@ function rsspAggregate(rows,fileName){
     var idv=function(k){var x=cell(r,k);return typeof x==='number'?String(Math.round(x)):rsspStr(x).replace(/\.0+$/,'')};
     [['re','rrel'],['ae','rael'],['dr','dhcode'],['da','dhar'],['dre','dhrel'],['dae','dhael']].forEach(function(p2){if(!R.ids[p2[0]]){var xv=idv(p2[1]);if(xv)R.ids[p2[0]]=xv}});
     var robi=rsspStr(cell(r,'brand')).toLowerCase().indexOf('robi')===0;
-    var day=R.days[d]||(R.days[d]=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]);while(day.length<16)day.push(0);
+    var day=R.days[d]||(R.days[d]=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]);while(day.length<20)day.push(0);
     if(isGA)day[robi?0:1]++;if(isRep)day[robi?2:3]++;if(isWifi)day[6]++;
     var prod=rsspStr(cell(r,'product')).toLowerCase();
     if(prod==='e_sim')day[4]++;if(prod.indexOf('mnp')===0)day[5]++;
@@ -74,11 +74,13 @@ function rsspAggregate(rows,fileName){
       if(ev==='activation'||ev==='replacement'){if(/replacement/i.test(prod))day[15]++;else if(!/e_?sim/i.test(prod))day[14]++}}
     R.total++;var rth=gth;if(rth){R.thC=R.thC||{};R.thC[rth]=(R.thC[rth]||0)+1}
     var bid='',prof=rsspStr(cell(r,'prof')).toLowerCase(),brole=prof.indexOf('rsspagent')===0?'Agent':(prof.indexOf('rsspbp')===0?'RFO':'Other');
+    /* replacement and FWA by the seller's profile on the row: 16 Repl RFO, 17 Repl Agent, 18 FWA RFO, 19 FWA Agent */
+    if(brole!=='Other'){var rix=brole==='RFO'?0:1;if(isRep)day[16+rix]++;if(isWifi)day[18+rix]++}
     if(isGA){
       var bidRaw=cell(r,'bpid');bid=typeof bidRaw==='number'?String(Math.round(bidRaw)):rsspStr(bidRaw).replace(/\.0+$/,'');if(!bid)bid=rsspCleanBp(cell(r,'bp'));
       var BB=M.meta.bps||(M.meta.bps={}),B2=BB[bid]||(BB[bid]={names:{},roles:{},rssp:{},days:{}});
       var bnm=rsspCleanBp(cell(r,'bp'));B2.names[bnm]=(B2.names[bnm]||0)+1;B2.roles[brole]=(B2.roles[brole]||0)+1;
-      B2.rssp[code]=(B2.rssp[code]||0)+1;B2.days[d]=(B2.days[d]||0)+1;
+      B2.rssp[code]=(B2.rssp[code]||0)+1;B2.days[d]=(B2.days[d]||0)+1;if(/postpaid/i.test(rsspStr(cell(r,'charge')))){B2.pd=B2.pd||{};B2.pd[d]=(B2.pd[d]||0)+1}
       var tv=cell(r,'time'),ts=d+' '+(tv instanceof Date?rsspPad(tv.getHours())+':'+rsspPad(tv.getMinutes())+':'+rsspPad(tv.getSeconds()):rsspStr(tv));
       if(brole!=='Other'&&(!B2.lastTs||ts>=B2.lastTs)){B2.lastTs=ts;B2.role=brole}
       var dk=d+'|'+code;B2.dr=B2.dr||{};B2.dr[dk]=(B2.dr[dk]||0)+1;}
@@ -87,11 +89,14 @@ function rsspAggregate(rows,fileName){
       if(rbid){var RB=M.meta.bps||(M.meta.bps={}),B3=RB[rbid]||(RB[rbid]={names:{},roles:{},rssp:{},days:{}});B3.rd=B3.rd||{};B3.rd[d]=(B3.rd[d]||0)+1;
         var rnm=rsspCleanBp(cell(r,'bp'));if(rnm)B3.names[rnm]=(B3.names[rnm]||0)+1;if(brole!=='Other')B3.roles[brole]=(B3.roles[brole]||0)+1;B3.rr=B3.rr||{};B3.rr[code]=(B3.rr[code]||0)+1}}
     var h=rsspHour(cell(r,'time'));if(h>=0)R.hours[h]++;
-    var bp=rsspCleanBp(cell(r,'bp')),b=R.bpMap[bp]||(R.bpMap[bp]={n:0,d:{},ga:0,rep:0,ids:{}});b.n++;b.d[d]=1;if(isGA){b.ga++;b.ids[bid]=1}if(isRep)b.rep++;
+    var bp=rsspCleanBp(cell(r,'bp')),b=R.bpMap[bp]||(R.bpMap[bp]={n:0,d:{},ga:0,rep:0,pp:0,ids:{}});b.n++;b.d[d]=1;if(isGA){b.ga++;b.ids[bid]=1;if(/postpaid/i.test(rsspStr(cell(r,'charge'))))b.pp++}if(isRep)b.rep++;
     var fRaw=rsspStr(cell(r,'fake'));if(fRaw)R.flags.checked++;
     var f=rsspYes(cell(r,'fake')),s=rsspYes(cell(r,'settings')),l=rsspYes(cell(r,'loc'));
     var dv=parseFloat(cell(r,'gadist')),far=isFinite(dv)&&dv>1000;
-    if(f)R.flags.fake++;if(s)R.flags.settings++;if(l)R.flags.loc++;if(far)R.flags.far++;
+    if(f){R.flags.fake++;/* each fake-location case: who did it (name, role from the Profile Code), when, and what */
+      var fkT=cell(r,'time'),fkTm=fkT instanceof Date?rsspPad(fkT.getHours())+':'+rsspPad(fkT.getMinutes()):typeof fkT==='number'?(function(m){return rsspPad(Math.floor(m/60)%24)+':'+rsspPad(m%60)})(Math.round((fkT%1)*1440)):rsspStr(fkT).slice(0,5);
+      var fkId=cell(r,'bpid');fkId=typeof fkId==='number'?String(Math.round(fkId)):rsspStr(fkId).replace(/\.0+$/,'');
+      R.fk=R.fk||[];if(R.fk.length<400)R.fk.push([d,fkTm,rsspCleanBp(cell(r,'bp')),brole,isGA?'GA':isRep?'Replacement':isWifi?'FWA':'Other',fkId])}if(s)R.flags.settings++;if(l)R.flags.loc++;if(far)R.flags.far++;
     if(rsspStr(cell(r,'face')).toLowerCase()==='no')R.flags.faceNo++;
     if(f||s||l||far)R.flags.any++;
   }
@@ -106,7 +111,7 @@ function rsspAggregate(rows,fileName){
       delete B.dr;delete B.lastTs;});
     Object.keys(M.rssp).forEach(function(c){var R=M.rssp[c];
       if(R.thC){R.thana=topOf(R.thC);delete R.thC}
-      R.bps=Object.keys(R.bpMap).map(function(n){var X=R.bpMap[n],ids=Object.keys(X.ids||{}),role='';ids.forEach(function(i){var Bx=(M.meta.bps||{})[i];if(Bx&&Bx.role)role=Bx.role});return [n,X.n,Object.keys(X.d).length,X.ga,X.rep,role]}).sort(function(a,b){return b[1]-a[1]});
+      R.bps=Object.keys(R.bpMap).map(function(n){var X=R.bpMap[n],ids=Object.keys(X.ids||{}),role='';ids.forEach(function(i){var Bx=(M.meta.bps||{})[i];if(Bx&&Bx.role)role=Bx.role});return [n,X.n,Object.keys(X.d).length,X.ga,X.rep,role,X.pp]/* 6: postpaid SIM GA (same rule as the RSSP Postpaid figure) */}).sort(function(a,b){return b[1]-a[1]});
       delete R.bpMap;});
   });
   return months;

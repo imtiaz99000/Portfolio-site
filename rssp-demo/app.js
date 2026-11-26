@@ -36,7 +36,7 @@ function i18nRestore(n){if(n.nodeType===3){if(n.__en!=null&&n.nodeValue===n.__bn
 var i18nObs=null;
 function i18nStart(){if(i18nObs)return;i18nNode(document.body);i18nObs=new MutationObserver(function(ms){if(LANG!=='bn')return;ms.forEach(function(m){if(m.type==='characterData')i18nNode(m.target);else if(m.type==='attributes')i18nNode(m.target);else m.addedNodes.forEach(i18nNode)})});
   i18nObs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']})}
-function loadBn(){return new Promise(function(res,rej){if(window.BN)return res();var s=document.createElement('script');s.src='bn.js?v=0fca3c9f';s.onload=function(){res()};s.onerror=function(){rej(new Error('Bangla could not load. Check your connection.'))};document.head.appendChild(s);
+function loadBn(){return new Promise(function(res,rej){if(window.BN)return res();var s=document.createElement('script');s.src='bn.js?v=acaa96fc';s.onload=function(){res()};s.onerror=function(){rej(new Error('Bangla could not load. Check your connection.'))};document.head.appendChild(s);
   if(!document.getElementById('bnFont')){var l=document.createElement('link');l.id='bnFont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap';document.head.appendChild(l)}})}
 function setLang(l){var b=document.getElementById('langBtn');
   if(l==='bn'){if(b)b.disabled=true;loadBn().then(function(){BN=window.BN;BN_MON=window.BN_MON;LANG='bn';tryLS('lang','bn');document.documentElement.lang='bn';document.documentElement.classList.add('bn');i18nStart();i18nNode(document.body);langLabel()}).catch(function(e){alert(e.message)}).then(function(){if(b)b.disabled=false})}
@@ -143,7 +143,13 @@ function shareImage(){var sp=S.imgSpec;if(!sp)return;var btn=$('imgBtn');if(btn)
     if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:sp.title}).catch(function(){}).then(done)}
     else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);done()}},'image/png')};
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);else go()}
-function allCodes(){var o={};Object.keys(S.master.rssps||{}).forEach(function(c){o[c]=1});Object.keys(S.docs).forEach(function(c){o[c]=1});return Object.keys(o)}
+/* Closed RSSPs */
+var RSSP_CLOSED_NAMES={};
+function rsspNk(n){return String(n||'').toLowerCase().replace(/[^a-z]/g,'')}
+function isClosedRssp(code,name){var m=((S.master&&S.master.rssps)||{})[code]||{};if(m.closed===true)return true;if(m.closed===false)return false;
+  var n=name||m.name||(S.docs&&S.docs[code]&&S.docs[code].name)||(S.stock&&S.stock.latest&&S.stock.latest.rssp&&S.stock.latest.rssp[code]&&S.stock.latest.rssp[code].name)||'';return !!RSSP_CLOSED_NAMES[rsspNk(n)]}
+function allCodesRaw(){var o={};Object.keys(S.master.rssps||{}).forEach(function(c){o[c]=1});Object.keys(S.docs).forEach(function(c){o[c]=1});return Object.keys(o)}
+function allCodes(){return allCodesRaw().filter(function(c){return !isClosedRssp(c)})}
 function infoFor(code){var d=S.docs[code]||{},m=(S.master.rssps||{})[code]||{};
   return {code:code,name:m.name||d.name||code,area:normArea(m.area||d.area),territory:m.territory||d.territory||'',distributor:d.distributor||'',dsr:d.dsr||''}}
 function computeRows(){
@@ -158,7 +164,7 @@ function computeRows(){
     return Object.assign(I,{hq:TG,rfoT:TG?TG.rfo:0,agT:TG?TG.agent:0,prod:P,simRep:rep-P.mnpRep-P.esimRep,gaR:gaR,gaA:gaA,ga:ga,rep:rep,esim:esim,mnp:mnp,wifi:wifi,wifiT:wifiT,wifiPace:wifiT?wifi/(wifiT*cal.tg):null,wifiDrr:wifiT?Math.max(0,wifiT-wifi)/Math.max(1,cal.remaining):null,wifiProj:wifi/cal.elapsed*cal.dim,active:active,daily:daily,streak:streak,total:total,
       tgt:tgt,repT:repT,pace:tgt?ga/exp:null,ach:tgt?ga/tgt:null,gap:tgt?tgt-ga:null,drr:tgt?Math.max(0,tgt-ga)/Math.max(1,cal.remaining):null,
       repPace:repT?rep/(repT*cal.tg):null,proj:ga/cal.elapsed*cal.dim,
-      flags:fl,fake:fl.fake||0,flagShare:total?(fl.fake||0)/total:null,last:daily.length?daily[daily.length-1]:{t:0,robi:0,airtel:0,rep:0},
+      flags:fl,fake:fl.fake||0,fk:(doc&&doc.fk)||null,flagShare:total?(fl.fake||0)/total:null,last:daily.length?daily[daily.length-1]:{t:0,robi:0,airtel:0,rep:0},
       bps:(doc&&doc.bps)||[],hours:(doc&&doc.hours)||[],silent:!doc});
   });
   var LD=lmtdDates(cal);rows.forEach(function(r){if(LD){var o=lmtdOf(r.code,LD);r.lmGa=o.ga;r.lmRep=o.rep;r.lmWifi=o.wifi;r.gr=o.ga?r.ga/o.ga-1:null}else{r.lmGa=r.lmRep=r.lmWifi=r.gr=null}});
@@ -185,10 +191,9 @@ function buildAlerts(rows,cal){
   var lastGA=function(r){return (r.last.robi||0)+(r.last.airtel||0)};
   var by=function(a,b){return a.ga-b.ga||a.name.localeCompare(b.name)};
   var hasRole=rows.some(function(r){return r.daily.some(function(d){return (d.rfo||0)+(d.agent||0)>0})});
+  /* Zero GA on the last day and Zero GA RFO were removed from Overview (23 Nov 2026): the Morning Brief action list has them */
   return [
     {sev:'crit',title:'Zero GA MTD',why:'No GA this month',list:rows.filter(function(r){return r.ga===0}).sort(by),val:function(){return ''}},
-    {sev:'crit',title:'Zero GA on '+last,why:'No GA on the latest day in the file',list:rows.filter(function(r){return r.ga>0&&lastGA(r)===0}).sort(by),val:function(r){return fmt(r.ga)+' MTD'}},
-    {sev:'crit',title:'Zero GA RFO on '+last,why:'RFO made no GA on the latest day in the file',list:hasRole?rows.filter(function(r){return r.ga>0&&(r.last.rfo||0)===0}).sort(by):[],val:function(r){var ag=r.last.agent||0;return ag?'Agent '+fmt(ag)+' GA':'RSSP zero'}},
     {sev:'warn',title:'Low GA MTD',why:S.canEdit?'Below 85% of target pace, or under half the RSSP average ('+fmt(avg)+') where no target is set':'Under half the RSSP average ('+fmt(avg)+') GA so far this month',list:rows.filter(lowRule).sort(by),val:function(r){return r.tgt?pct(r.pace)+' pace':fmt(r.ga)+' GA'}},
     {sev:'warn',title:'Zero FWA sales MTD',why:'No FWA (WiFi SIM) sold this month',list:rows.filter(function(r){return !r.wifi}).sort(by),val:function(){return ''}}
   ];
@@ -276,7 +281,7 @@ var chartJobs=[];
 var MOTION_OK=!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* ---------- grouped navigation: section buttons on top, that section's tabs below ---------- */
-var NAV_GRP={brief:['brief'],sales:['overview','board','rssp','wifi','quality','live'],field:['sup','rfo','agent'],stock:['stock'],bikes:['bike','bikestat','bikes','faulty'],res:['camp','prices','download'],dev:['dev'],admin:['dcm','bank','iddb','visits','setup']};
+var NAV_GRP={brief:['brief'],sales:['overview','board','rssp','wifi','quality','live'],field:['sup','rfo','agent'],stock:['stock'],bikes:['bike','bikestat','bikes','faulty'],res:['camp','prices','download'],dev:['dev'],admin:['dcm','bank','iddb','util','visits','setup']};
 function grpOf(t){for(var g in NAV_GRP)if(NAV_GRP[g].indexOf(t)>=0)return g;return 'sales'}
 function navSync(){var g=grpOf(S.tab),gb=$('grpbar');if(!gb)return;S.grpLast=S.grpLast||{};S.grpLast[g]=S.tab;
   var ga=$('grpAdmin');if(ga)ga.hidden=!S.canEdit;
@@ -290,7 +295,7 @@ function addJump(){var M=main;if(!M||M.querySelector('.jump'))return;
   if(hs.length<4)return;
   var nav=document.createElement('nav');nav.className='jump';nav.setAttribute('aria-label','Jump to section');
   hs.forEach(function(h,i){var sec=h.closest('.section'),b=document.createElement('button');b.type='button';var t=h.textContent.replace(/\s+/g,' ').trim();b.textContent=t.length>28?t.slice(0,27)+'…':t;
-    b.addEventListener('click',function(){var tb=document.querySelector('.tabbar');if(tb)tb.classList.add('gbhide');sec.scrollIntoView({behavior:MOTION_OK?'smooth':'auto',block:'start'})});nav.appendChild(b)});
+    b.addEventListener('click',function(){var tb=document.querySelector('.tabbar');if(tb)tb.classList.add('gbhide');if(sec.tagName==='DETAILS')sec.open=true;sec.scrollIntoView({behavior:MOTION_OK?'smooth':'auto',block:'start'})});nav.appendChild(b)});
   var first=M.querySelector('.sharerow');if(first&&first.parentNode===M){nav.classList.add('inrow');first.insertBefore(nav,first.firstChild)}else M.insertBefore(nav,M.firstChild)}
 document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('details.sharemenu[open]'),function(d){if(!d.contains(e.target)||e.target.closest('.sharepop button'))d.removeAttribute('open')})});
 function render(){var key=S.tab+'|'+!!(S.loaded&&S.loaded.meta&&S.meta),ch=key!==S._animTab;S._animTab=key;renderCore();addJump();navSync();trkTab(S.tab);if(ch&&MOTION_OK)animateView()}
@@ -314,6 +319,7 @@ function renderCore(){
   if(S.tab==='camp'){main.innerHTML=viewCamps();bindCommon();bindCamps();return}
   if(S.tab==='prices'){main.innerHTML=viewPrices();bindCommon();bindPrices();return}
   if(S.tab==='iddb'){main.innerHTML=viewIddb();bindCommon();bindIddb();return}
+  if(S.tab==='util'){main.innerHTML=viewUtil();bindCommon();bindUtil();return}
   if(S.tab==='visits'){main.innerHTML=viewVisits();bindCommon();loadVisits();return}
   if(S.tab==='bank'){main.innerHTML=viewBank();bindCommon();chartJobs.forEach(function(j){j()});return}
   if(S.tab==='bike'){main.innerHTML=viewBike();bindCommon();bindBike();chartJobs.forEach(function(j){j()});return}
@@ -365,7 +371,7 @@ function renderBand(cal){
   if(areas.indexOf(S.area)<0)S.area='All';
   $('chips').innerHTML=areas.length>2?areas.map(function(a){return '<button class="chip" data-area="'+esc(a)+'" aria-pressed="'+(a===S.area)+'">'+esc(a==='All'?'All areas':a)+'</button>'}).join(''):'';
   $('chips').hidden=areas.length<=2;
-  $('setupTab').hidden=!S.canEdit;$('dcmTab').hidden=!S.canEdit;$('bankTab').hidden=!S.canEdit;var it=$('iddbTab');if(it)it.hidden=!S.canEdit;var vt=$('visTab');if(vt)vt.hidden=!S.canEdit;if((S.tab==='dcm'||S.tab==='bank'||S.tab==='iddb'||S.tab==='visits')&&!S.canEdit)S.tab='overview';
+  $('setupTab').hidden=!S.canEdit;$('dcmTab').hidden=!S.canEdit;$('bankTab').hidden=!S.canEdit;var it=$('iddbTab');if(it)it.hidden=!S.canEdit;var ut=$('utilTab');if(ut)ut.hidden=!S.canEdit;var vt=$('visTab');if(vt)vt.hidden=!S.canEdit;if((S.tab==='dcm'||S.tab==='bank'||S.tab==='iddb'||S.tab==='util'||S.tab==='visits')&&!S.canEdit)S.tab='overview';
   renderPickers(cal);
   document.querySelectorAll('.tab').forEach(function(t){t.setAttribute('aria-selected',String(t.getAttribute('data-tab')===S.tab))});
 }
@@ -381,7 +387,7 @@ function viewOverview(rows,f,cal){
   var ps=function(k){return f.reduce(function(a,r){return a+(r.prod[k]||0)},0)};
   var simRep=f.reduce(function(a,r){return a+r.simRep},0),opRssp=f.filter(function(r){return r.total>0}).length,wifiT=f.reduce(function(a,r){return a+r.wifi},0);
   var pc=function(l,v){return '<div class="pcard"><span>'+l+'</span><b>'+v+'</b></div>'};
-  var h=waButton()+'<section class="section"><div class="pcards">'+pc('Operational RSSP',fmt(opRssp))+pc('Activation',fmt(ga))+pc('SIM Replacement',fmt(simRep))+pc('Postpaid SIM',fmt(ps('post')))+pc('eSIM Prepaid',fmt(ps('esimPre')))+pc('eSIM Replacement',fmt(ps('esimRep')))+pc('MNP SIM',fmt(ps('mnpSim')))+pc('MNP Replacement',fmt(ps('mnpRep')))+pc('WiFi SIM',fmt(wifiT))+'</div></section>';
+  var h=waButton()+'<section class="section"><div class="pcards">'+pc('Postpaid SIM',fmt(ps('post')))+pc('eSIM Prepaid',fmt(ps('esimPre')))+pc('eSIM Replacement',fmt(ps('esimRep')))+pc('MNP SIM',fmt(ps('mnpSim')))+pc('MNP Replacement',fmt(ps('mnpRep')))+'</div></section>';/* Operational RSSP, Activation and WiFi SIM removed: the KPI cards below show them */
   h+='<section class="section"><div class="kpis">'+
    kpi('RSSP GA, month to date',fmt(ga),'<div class="split"><span><i class="sw robi"></i>Robi '+fmt(gaR)+'</span><span><i class="sw airtel"></i>Airtel '+fmt(gaA)+'</span></div>'+grBadge(ga,lmGA)+(S.canEdit&&!S.prev?'<span class="note">Upload last month\'s file to see LMTD growth</span>':''))+
    (tgt?kpi('Pace vs target',pct(pace),'Target '+fmt(tgt)+' · needs '+fmt(Math.ceil(Math.max(0,tgt-ga)/Math.max(1,cal.remaining)))+'/day'):kpi('GA per day',fmt(ga/cal.elapsed),'Last day '+fmt(f.reduce(function(a,r){return a+(r.last.robi||0)+(r.last.airtel||0)},0))+' · per RSSP '+(f.length?(ga/cal.elapsed/f.length).toFixed(1):'–')))+
@@ -426,9 +432,8 @@ function viewOverview(rows,f,cal){
     var l7=dly.slice(-7),p7=dly.slice(-14,-7),a7=l7.reduce(function(a,v){return a+v},0)/Math.max(1,l7.length),ap7=p7.length?p7.reduce(function(a,v){return a+v},0)/p7.length:null;
     var tr=ap7?(a7-ap7)/ap7:null,now=cum[n-1]||0;
     var st=function(l,v,sub,cls){return '<div class="bstat"><span>'+l+'</span><b'+(cls?' class="'+cls+'"':'')+'>'+v+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>'};
-    $('bstats').innerHTML=st('GA MTD',fmt(now),dlabel(cal.dates[n-1]))+st('Avg per day',fmt(now/n),n+' days')+st('Best day',fmt(dly[best]),dlabel(cal.dates[best]))+
+    $('bstats').innerHTML=st('Best day',fmt(dly[best]),dlabel(cal.dates[best]))+
       st('Last 7 days avg',fmt(a7),tr==null?'':(tr>=0?'▲ ':'▼ ')+pct(Math.abs(tr))+' vs prior 7',tr==null?'':tr>=0?'up':'down')+
-      st('Projected',fmt(now/n*cal.dim),'month end')+
       (tgt?st('Need per day',fmt(Math.ceil(Math.max(0,tgt-now)/Math.max(1,cal.remaining))),'to hit '+fmt(tgt)):st('Days left',cal.remaining,'in the month'));
   });
   return h;
@@ -456,13 +461,15 @@ function viewBoard(rows,f,cal){
   if(k!=='rank')list.sort(function(a,b){var x=a[k],y=b[k];if(k==='name')return d*String(x).localeCompare(String(y));x=x==null?-1:x;y=y==null?-1:y;return d*(x-y)});
   var w=scoreWeights(),D5=cal.dates.slice(-5);
   var h='<section class="section"><div class="sechead"><h2>Leaderboard</h2><span class="note">'+f.length+' RSSPs · ranked by GA, active days and quality · tap a name for detail</span></div>';
-  h+='<div class="tablebox"><table class="compact lb"><thead><tr>'+COLS.filter(function(c){return (c.k!=='gr'||LDB)&&(HT||['tgt','ach','gap','drr'].indexOf(c.k)<0)}).map(function(c){var cls=(c.l?'l ':'')+(c.k==='name'?'name':'');return '<th class="'+cls+'">'+(c.ns?c.t:'<button class="sortbtn" data-sort="'+c.k+'"'+(S.sort.key===c.k?' aria-sort="'+(d>0?'ascending':'descending')+'"':'')+'>'+c.t+(S.sort.key===c.k?(d>0?' ↑':' ↓'):'')+'</button>')+'</th>'}).join('')+D5.map(function(dd){return '<th class="d5">'+dlabel(dd)+'</th>'}).join('')+'</tr></thead><tbody>';
-  var THEAD=h.slice(h.indexOf('<thead>'),h.indexOf('<tbody>'));
+  var bSup={};f.forEach(function(r){bSup[supOfDh(r.distributor)]=1});
+  h+=tfBar('board',(HT?[['ach','Target achieved (≥100%)'],['onp','On pace (≥ time gone)'],['beh','Behind pace (< time gone)']]:[]).concat(LDB?[['down','Down vs LMTD'],['up','Up vs LMTD']]:[]).concat([['zlast','0 GA on '+dlabel(cal.dates[cal.dates.length-1])+' (last day)'],['z5','0 GA in any of the last 5 days'],['top10','Top 10 rank'],['bot10','Bottom 10 rank']]).concat(Object.keys(bSup).sort().map(function(k){return ['sup_'+tfKey(k),'SUP: '+k]})));
+  h+='<div class="tablebox"><table class="compact lb"><thead><tr>'+COLS.filter(function(c){return (c.k!=='gr'||LDB)&&(HT||['tgt','ach','gap','drr'].indexOf(c.k)<0)}).map(function(c){var cls=(c.l?'l ':'')+(c.k==='name'?'name':'');return '<th class="'+cls+'">'+(c.ns?c.t:'<button class="sortbtn" data-sort="'+c.k+'"'+(S.sort.key===c.k?' aria-sort="'+(d>0?'ascending':'descending')+'"':'')+'>'+c.t+(S.sort.key===c.k?(d>0?' ↑':' ↓'):'')+'</button>')+'</th>'}).join('')+D5.map(function(dd){return '<th class="d5">'+dlabel(dd)+'</th>'}).join('')+'</tr></thead><tbody id="tf_board">';
+  var THEAD=h.slice(h.indexOf('<thead>'),h.indexOf('<tbody'));
   var rowH=function(r){
     var gaBar='<div class="bar" title="Robi '+r.gaR+', Airtel '+r.gaA+'"><i style="width:'+(r.ga?100*r.gaR/r.ga:0)+'%;background:var(--robi)"></i><i style="width:'+(r.ga?100*r.gaA/r.ga:0)+'%;background:var(--airtel)"></i></div>';
     return '<tr class="'+(r.silent?'zero':'')+'"><td class="rank">'+r.rank+'</td><td class="name"><button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button>'+starTag('rssp',r.code)+'<small>'+esc(r.territory||r.area)+'</small></td>'+
       '<td><div class="gacell"><span>'+fmt(r.ga)+'</span>'+gaBar+'</div></td>'+(LDB?'<td>'+grCell(r.ga,r.lmGa)+'<small class="note">'+fmt(r.lmGa)+'</small></td>':'')+(HT?'<td>'+(r.tgt?fmt(r.tgt):'–')+'</td><td>'+(r.ach==null?'–':'<span class="pill '+paceClass(r.pace)+'">'+pct(r.ach)+'</span>')+'</td><td>'+(r.gap==null?'–':r.gap>0?'<b class="gapn">'+fmt(r.gap)+'</b>':'<span class="gac g">+'+fmt(-r.gap)+'</span>')+'</td><td>'+(r.drr==null?'–':fmt(Math.ceil(r.drr)))+'</td>':'')+'<td>'+fmt(r.proj)+'</td>'+r.daily.slice(-5).map(function(x){var v=(x.robi||0)+(x.airtel||0);return '<td class="d5">'+(v?'<b>'+v+'</b>':'<span class="pill crit">0</span>')+'</td>'}).join('')+'</tr>'};
-  h+=list.map(rowH).join('');
+  var nB=f.length;h+=list.map(function(r){var D=r.daily.map(function(x){return (x.robi||0)+(x.airtel||0)}),tk=[r.ach!=null&&r.ach>=1&&'ach',r.ach!=null&&r.ach>=cal.tg&&'onp',r.ach!=null&&r.ach<cal.tg&&'beh',LDB&&r.lmGa!=null&&r.ga<r.lmGa&&'down',LDB&&r.lmGa!=null&&r.ga>r.lmGa&&'up',!D[D.length-1]&&'zlast',D.slice(-5).some(function(v){return !v})&&'z5',r.rank<=10&&'top10',r.rank>nB-10&&'bot10','sup_'+tfKey(supOfDh(r.distributor))];return rowH(r).replace('<tr ','<tr'+tfK(tk)+' ')}).join('');
   h+='</tbody></table></div>';
   h+='<details class="panel"><summary>How the score works</summary><p>Each RSSP gets a score out of 100 from three parts, weighted '+(+w.ga)+' / '+(+w.active)+' / '+(+w.quality)+'.</p><p><b>GA</b>: GA achieved against target pace for today, capped at 120% of pace. Where a point has no target yet, its GA is compared with the best RSSP instead.</p><p><b>Active days</b>: days with at least one transaction, out of the '+cal.elapsed+' days so far.</p><p><b>Quality</b>: share of transactions without a fake location detected.</p><p>WiFi SIMs are not counted as GA; they are tracked on the WiFi tab.</p></details>';
   h+='</section>';
@@ -479,7 +486,10 @@ function viewDetail(rows,f,cal){
   if(!S.sel||!f.some(function(r){return r.code===S.sel}))S.sel=f[0].code;
   var r=f.filter(function(x){return x.code===S.sel})[0];
   var opts=f.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).map(function(x){return '<option value="'+esc(x.code)+'"'+(x.code===S.sel?' selected':'')+'>'+esc(x.name)+' · '+esc(x.territory||x.area)+'</option>'}).join('');
-  var h='<section class="section"><div class="detailhead"><div style="display:grid;gap:6px;min-width:0"><label class="eyebrow" for="selR">RSSP</label><select id="selR">'+opts+'</select></div><div class="note">Rank <b>'+r.rank+'</b> of '+rows.length+' · score <b>'+r.score.toFixed(0)+'</b></div></div>';
+  /* search across every RSSP (all areas): name, territory, thana, code, SUP, distributor, DSR, RFO or Agent name */
+  S._rsspIdx=rows.map(function(x){var sp=supOfDh(x.distributor);return {c:x.code,n:x.name,t:x.territory||'',a:x.area||'',s:sp&&sp!==NO_SUP?sp:'',ga:x.ga,q:[x.name,x.territory,x.thana,x.area,x.code,sp,x.distributor,x.dsr].concat((x.bps||[]).map(function(b){return rsspCleanBp(b[0])})).join(' ').toLowerCase()}});
+  var h='<section class="section"><div class="searchbar" style="margin-bottom:10px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg><input id="rsspQ" type="search" autocomplete="off" placeholder="Search RSSP, territory, code, SUP, DH, RFO or Agent…" value="'+esc(S.rsspQ||'')+'" aria-label="Search RSSPs"></div><div id="rsspQres" class="qres" style="margin:0 0 12px"></div>'+
+    '<div class="detailhead"><div style="display:grid;gap:6px;min-width:0"><label class="eyebrow" for="selR">RSSP</label><select id="selR">'+opts+'</select></div><div class="note">Rank <b>'+r.rank+'</b> of '+rows.length+' · score <b>'+r.score.toFixed(0)+'</b></div></div>';
   h+='<div class="facts"><span>Area <b>'+esc(r.area)+'</b></span><span>Territory <b>'+esc(r.territory||'–')+'</b></span><span>Distributor <b>'+esc(r.distributor||'–')+'</b></span><span>DSR <b>'+esc(r.dsr||'–')+'</b></span><span>Code <b>'+esc(r.code)+'</b></span></div></section>';
   h+=rsspIdentity(r);
   if(r.silent)return h+'<div class="panel empty"><h2>No transactions this month</h2><p class="note">This RSSP is on your master list but does not appear in the latest raw file.</p></div>';
@@ -554,7 +564,8 @@ function npRsspImage(){
 function dfull(d){var p=String(d||'').split('-');return p.length<3?'–':(+p[2])+' '+MON[+p[1]-1]+' '+p[0]}
 function staffOfRssp(code){
   var St=S.staff;if(!St||!St.ppl)return null;
-  var L=St.ppl.filter(function(e){return e.rc===code&&(e.r==='RFO'||e.r==='Agent')}),viaCode=L.length>0;
+  var atc=(S.base&&S.base.rows&&S.base.rows[code]&&S.base.rows[code]['RSSP CODE AT'])||'';/* an Assist Code can be the RSSP's Robi code or its Airtel code */
+  var L=St.ppl.filter(function(e){return (e.rc===code||(atc&&e.rc===String(atc).trim()))&&(e.r==='RFO'||e.r==='Agent')}),viaCode=L.length>0;
   if(!L.length){var bps=(S.meta&&S.meta.bps)||{},seen={};Object.keys(bps).forEach(function(id){if(topKey(bps[id].rssp)!==code)return;var e=staffFor(id);if(e&&(e.r==='RFO'||e.r==='Agent')&&!seen[e.h]){seen[e.h]=1;L.push(e)}})}
   var out=[];['Agent','RFO'].forEach(function(role){
     var M=L.filter(function(e){return e.r===role}).sort(function(a,b){return (b.a||0)-(a.a||0)||(b.j>a.j?1:-1)});
@@ -571,6 +582,7 @@ var BASE_G=[
  ['Territory supervisor',[['Territory SUP Name','Name'],['Territory SUP Mobile','Mobile','tel'],['RDMS FF Code - TS','RDMS FF code']]],
  ['Devices and bike',[['Agent Scanner IMEI','Agent scanner IMEI'],['RFO Scanner IMEI','RFO scanner IMEI'],['Bike Chassis','Bike chassis'],['Agent WiFi IMEI','Agent WiFi IMEI'],['Agent WiFi SIM','Agent WiFi SIM'],['RFO WiFi IMEI','RFO WiFi IMEI'],['RFO WiFi SIM','RFO WiFi SIM']]]
 ];
+var BASE_FOLD=['Codes and EL numbers','Location and shop','Shop contact person','Rent and advance','Territory supervisor','Devices and bike'];
 function contactBtns(num){return '<div class="cbtns"><a class="callbtn sm" href="tel:'+esc(num)+'">📞 Call</a><a class="callbtn wa sm" href="'+esc(waChatUrl(num))+'"'+(/Android/i.test(navigator.userAgent)?'':' target="_blank" rel="noopener"')+'>WhatsApp</a></div>'}
 function baseGroups(code){
   var B=S.base;if(!B||!B.rows||!B.rows[code])return '';
@@ -582,7 +594,10 @@ function baseGroups(code){
   var grid='display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px';
   BASE_G.forEach(function(g){
     var cells=g[1].map(function(f){used[f[0]]=1;var v=row[f[0]];if(f[2]==='map'){if(row['LATITUDE']&&row['LONGITUDE'])return kv(f[1],'',f[2]);return ''}return v?kv(f[1],v,f[2]):''}).join('');
-    if(cells)h+='<section class="section"><div class="sechead"><h2>'+g[0]+'</h2><span class="note">Base master file</span></div><div class="panel"><div style="'+grid+'">'+cells+'</div></div></section>'});
+    if(!cells)return;
+    /* the four reference groups start folded; tap the heading to open (remembered while the page is open) */
+    if(BASE_FOLD.indexOf(g[0])>=0){var op=(S.baseOpen||{})[g[0]];h+='<details class="section fold" data-fold="'+esc(g[0])+'"'+(op?' open':'')+'><summary class="sechead"><h2>'+g[0]+'</h2><span class="note">Base master file</span><span class="foldchev" aria-hidden="true"></span></summary><div class="panel"><div style="'+grid+'">'+cells+'</div></div></details>';return}
+    h+='<section class="section"><div class="sechead"><h2>'+g[0]+'</h2><span class="note">Base master file</span></div><div class="panel"><div style="'+grid+'">'+cells+'</div></div></section>'});
   var rest=(B.cols||[]).filter(function(c){return !used[c]&&row[c]});
   if(rest.length)h+='<section class="section"><div class="sechead"><h2>More details</h2><span class="note">Other columns in the base master file</span></div><div class="panel"><div style="'+grid+'">'+rest.map(function(c){return kv(c,row[c])}).join('')+'</div></div></section>';
   return h;
@@ -598,25 +613,47 @@ function rsspIdentity(r){
       '<p class="note">The Activation file carries the Airtel code for the distributor only, not for the RSSP itself.</p></div></section>';
   }else if(S.canEdit){
     h+='<section class="section"><div class="sechead"><h2>Codes and EL numbers</h2></div><div class="panel"><p class="note">Upload the RSSP base master file, or the Activation file again to fill the Robi and Airtel codes and EL numbers.</p></div></section>'}
-  return h+agentRfoTable(r);
+  return h+agentRfoTable(r)+rsspStockTable(r)+kpiLog(r);
 }
 
 function viewQuality(rows,f,cal){
   var list=f.filter(function(r){return r.fake>0}).sort(function(a,b){return b.fake-a.fake||(b.flagShare||0)-(a.flagShare||0)});
   var tot=f.reduce(function(a,r){a.t+=r.total;a.f+=r.fake;return a},{t:0,f:0});
-  var h='<section class="section"><div class="kpis">'+kpi('Fake location activations',fmt(tot.f),pct(tot.t?tot.f/tot.t:null,2)+' of '+fmt(tot.t)+' RSSP transactions')+kpi('RSSPs with fake location',list.length+'<span style="font-size:1.1rem;color:var(--muted)"> / '+f.length+'</span>',list.length?'Verify each case with the BP':'All clear this month')+'</div></section>';
+  /* who did it: every case carries the BP name and role (Agent / RFO, from the Profile Code) */
+  var CS=[];list.forEach(function(r){(r.fk||[]).forEach(function(c){CS.push({r:r,d:c[0],t:c[1],n:c[2]||'Unknown',role:c[3]||'Other',ev:c[4],id:/^1\d{9}$/.test(c[5]||'')?'0'+c[5]:(c[5]||'')})})});
+  var hasWho=list.some(function(r){return r.fk&&r.fk.length}),byRole=function(ro){return CS.filter(function(c){return c.role===ro}).length};
+  var P={};CS.forEach(function(c){var k=(c.id||c.n)+'|'+c.role,x=P[k]||(P[k]={n:c.n,role:c.role,id:c.id,rs:{},days:{},cnt:0,last:'',ev:{}});x.cnt++;x.rs[c.r.name]=(x.rs[c.r.name]||0)+1;x.days[c.d]=1;x.ev[c.ev]=(x.ev[c.ev]||0)+1;if(c.d+' '+c.t>x.last)x.last=c.d+' '+c.t});
+  var PL=Object.keys(P).map(function(k){return P[k]}).sort(function(a,b){return b.cnt-a.cnt||a.n.localeCompare(b.n)});
+  var rp=function(x){return '<span class="rpill '+(x==='Agent'?'ag':x==='RFO'?'rf':'')+'">'+esc(x)+'</span>'};
+  var h='<section class="section"><div class="kpis">'+kpi('Fake location activations',fmt(tot.f),pct(tot.t?tot.f/tot.t:null,2)+' of '+fmt(tot.t)+' RSSP transactions')+kpi('RSSPs with fake location',list.length+'<span style="font-size:1.1rem;color:var(--muted)"> / '+f.length+'</span>',list.length?'Verify each case with the BP':'All clear this month')+
+    (hasWho?kpi('Done by Agents',fmt(byRole('Agent')),PL.filter(function(x){return x.role==='Agent'}).length+' Agents',byRole('Agent')?'bad':'good')+kpi('Done by RFOs',fmt(byRole('RFO')),PL.filter(function(x){return x.role==='RFO'}).length+' RFOs',byRole('RFO')?'bad':'good'):'')+'</div></section>';
   h+='<section class="section"><div class="sechead"><h2>Fake location by RSSP</h2><span class="note">A mock-location app was detected on the BP device at activation</span></div>';
-  h+=list.length?'<div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">RSSP</th><th>Fake location</th><th>Transactions</th><th>Share</th></tr></thead><tbody>'+
-   list.map(function(r){return '<tr><td class="name"><button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button><small>'+esc(r.territory)+'</small></td><td><span class="pill crit">'+r.fake+'</span></td><td>'+fmt(r.total)+'</td><td>'+pct(r.flagShare,1)+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="panel note">No fake location detected at any RSSP this month.</div>';
-  return h+'</section>';
+  h+=list.length?'<div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">RSSP</th><th>Fake location</th>'+(hasWho?'<th>By Agent</th><th>By RFO</th>':'')+'<th>Transactions</th><th>Share</th></tr></thead><tbody>'+
+   list.map(function(r){var c=function(ro){var n=(r.fk||[]).filter(function(x){return x[3]===ro}).length;return '<td>'+(n?'<span class="gac r">'+n+'</span>':'0')+'</td>'};return '<tr><td class="name"><button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button><small>'+esc(r.territory)+'</small></td><td><span class="pill crit">'+r.fake+'</span></td>'+(hasWho?c('Agent')+c('RFO'):'')+'<td>'+fmt(r.total)+'</td><td>'+pct(r.flagShare,1)+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="panel note">No fake location detected at any RSSP this month.</div>';
+  h+='</section>';
+  if(list.length&&!hasWho)return h+'<section class="section"><div class="panel"><p class="note" style="margin:0">Upload today’s Activation Details file once more to see who did each fake-location case (Agent or RFO, name, date and time).</p></div></section>';
+  if(!PL.length)return h;
+  S.fkX={PL:PL,CS:CS,end:cal.end};tfReg('fkP',S.fkX,'PL');
+  h+='<section class="section"><div class="sechead"><h2>Fake location by person</h2>'+xpButtons('fkP')+'</div><p class="status" id="fkPStatus"></p>'+tfBar('fkP',[['ag','Agents only'],['rfo','RFOs only'],['c3','3 or more cases'],['d2','On 2 or more days'],['wk','Case in the last 7 days']],'Search person, RSSP or transaction')+'<p class="status" id="fkPStatus"></p><div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">Person</th><th>Role</th><th>Cases</th><th>Days</th><th class="l">Transactions</th><th class="l">Last case</th></tr></thead><tbody id="tf_fkP">'+
+    PL.map(function(x,i){return '<tr data-i="'+i+'"'+tfK([x.role==='Agent'&&'ag',x.role==='RFO'&&'rfo',x.cnt>=3&&'c3',Object.keys(x.days).length>=2&&'d2',daysBetween(x.last.slice(0,10),cal.end)<7&&'wk'])+'><td class="name"><b>'+esc(x.n)+'</b><small>'+esc(Object.keys(x.rs).join(', '))+(x.id&&S.canEdit?' · '+esc(x.id):'')+'</small></td><td>'+rp(x.role)+'</td><td><span class="gac r">'+x.cnt+'</span></td><td>'+Object.keys(x.days).length+'</td><td class="l">'+esc(Object.keys(x.ev).map(function(k){return k+' '+x.ev[k]}).join(' · '))+'</td><td class="l">'+esc(dlabel(x.last.slice(0,10))+' '+x.last.slice(11))+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">Role comes from the Profile Code on each transaction (RSSPAgent = Agent, RSSPBP = RFO).'+(S.canEdit?' The number shown is the BP User ID (admin only).':'')+' Days = different days with a fake-location case.</p></section>';
+  h+='<section class="section"><details class="panel"><summary><b>Every case ('+CS.length+')</b> <span class="note">date, time, RSSP, person and transaction</span></summary><div class="tablebox short" style="margin-top:8px"><table class="compact lb"><thead><tr><th class="l">Date</th><th>Time</th><th class="name l">RSSP</th><th class="l">Person</th><th>Role</th><th>Transaction</th></tr></thead><tbody>'+
+    CS.slice().sort(function(a,b){return (b.d+b.t).localeCompare(a.d+a.t)}).map(function(c){return '<tr><td class="l">'+esc(dlabel(c.d))+'</td><td>'+esc(c.t)+'</td><td class="name">'+esc(c.r.name)+'</td><td class="l"><b>'+esc(c.n)+'</b></td><td>'+rp(c.role)+'</td><td>'+esc(c.ev)+'</td></tr>'}).join('')+'</tbody></table></div></details></section>';
+  return h;
 }
+function fkPImage(){var X=S.fkX;if(!X)return;xpImage({title:'Fake location by person',sub:(S.area==='All'?'Chandpur Region':S.area+' area')+' · month to '+dlabel(X.end)+' '+X.end.slice(0,4)+' · '+X.CS.length+' cases',file:'fake-location-by-person-'+X.end,status:'fkPStatus',rows:X.PL,nameHead:'Person',nameW:600,
+  name:{v:function(x){return x.n},s:function(x){return Object.keys(x.rs).join(', ')}},
+  cols:[{t:'Role',w:1,v:function(x){return x.role},tone:function(x){return x.role==='Agent'?'b':x.role==='RFO'?'a':''}},{t:'Cases',w:1,v:function(x){return x.cnt},tone:function(){return 'r'}},{t:'Days',w:1,v:function(x){return Object.keys(x.days).length}},{t:'Transactions',w:2,v:function(x){return Object.keys(x.ev).map(function(k){return k+' '+x.ev[k]}).join(' · ')}},{t:'Last case',w:1.4,v:function(x){return dlabel(x.last.slice(0,10))+' '+x.last.slice(11)}}],
+  note:'Role from the Profile Code on each transaction (RSSPAgent = Agent, RSSPBP = RFO).'})}
+function fkPExcel(){var X=S.fkX;if(!X)return;xpExcel({title:'Fake location',file:'fake-location-'+X.end,status:'fkPStatus',sheets:[
+  {name:'By person',head:['Person','Role','BP User ID (admin)','RSSP','Cases','Days','GA','Replacement','FWA','Other','Last case'],rows:X.PL.map(function(x){return [x.n,x.role,S.canEdit?x.id:'',Object.keys(x.rs).join(', '),x.cnt,Object.keys(x.days).length,x.ev.GA||0,x.ev.Replacement||0,x.ev.FWA||0,x.ev.Other||0,x.last]}),widths:[24,8,14,26,8,8,6,12,6,7,18]},
+  {name:'Every case',head:['Date','Time','RSSP','Area','Person','Role','BP User ID','Transaction'],rows:X.CS.slice().sort(function(a,b){return (a.d+a.t).localeCompare(b.d+b.t)}).map(function(c){return [c.d,c.t,c.r.name,c.r.area,c.n,c.role,S.canEdit?c.id:'',c.ev]}),widths:[11,7,22,12,24,8,14,12]}]})}
 
 
 /* RSSP Detail: the Agent and RFO with their contact details and this month's numbers, in one table */
 function agentRfoTable(r){
   var T=S.preview?null:staffOfRssp(r.code),bps=(r.bps||[]).slice(),bpNew=bps.length&&bps[0].length>3,nk=function(x){return String(x||'').toLowerCase().replace(/[^a-z]/g,'').replace(/^md/,'')};
   /* one person can appear under several spellings of the same name: add those rows together */
-  (function(){var M={},out=[],el=(r.daily||[]).length;bps.forEach(function(b){var k=nk(rsspCleanBp(b[0]))+'|'+(b[5]||'');if(!M[k]){M[k]=b.slice();out.push(M[k]);return}var m=M[k];m[1]+=b[1]||0;m[2]=Math.min(el||99,(m[2]||0)+(b[2]||0));if(b.length>3){m[3]=(m[3]||0)+(b[3]||0);m[4]=(m[4]||0)+(b[4]||0)}});bps=out})();
+  (function(){var M={},out=[],el=(r.daily||[]).length;bps.forEach(function(b){var k=nk(rsspCleanBp(b[0]))+'|'+(b[5]||'');if(!M[k]){M[k]=b.slice();out.push(M[k]);return}var m=M[k];m[1]+=b[1]||0;m[2]=Math.min(el||99,(m[2]||0)+(b[2]||0));if(b.length>3){m[3]=(m[3]||0)+(b[3]||0);m[4]=(m[4]||0)+(b[4]||0)}if(b[6]!=null)m[6]=(m[6]||0)+b[6]});bps=out})();
   var used={},rows=[];
   var pick=function(role,name){var n=nk(name),k=-1;
     bps.forEach(function(b,i){if(used[i]||k>=0)return;var bn=nk(rsspCleanBp(b[0]));if(n&&bn&&(bn===n||bn.indexOf(n)>=0||n.indexOf(bn)>=0))k=i});
@@ -628,16 +665,76 @@ function agentRfoTable(r){
   rows.sort(function(a,b){var o={Agent:0,RFO:1};return (o[a.role]==null?2:o[a.role])-(o[b.role]==null?2:o[b.role])||((b.b?b.b[3]:0)-(a.b?a.b[3]:0))});
   var showPh=!!T&&T.list.some(function(e){return e.p}),showSt=!!T,elapsed=(r.daily||[]).length;
   var rp=function(x){return x?'<span class="rpill '+(x==='Agent'?'ag':'rf')+'">'+x+'</span>':''};
-  var tGA=0,tRep=0;rows.forEach(function(x){if(x.b&&bpNew){tGA+=x.b[3]||0;tRep+=x.b[4]||0}});
-  var h='<section class="section"><div class="sechead"><h2>Agent and RFO</h2><span class="note">'+(T?'Staff list of '+dlabel(S.staff.date)+' · ':'')+'GA and replacements this month</span></div><div class="tablebox"><table class="compact lb"><thead><tr><th class="l">Role</th><th class="name l">Name</th>'+(showPh?'<th>Phone</th>':'')+(showSt?'<th>Joined</th><th>AON</th>':'')+'<th>GA</th><th>Repl.</th><th>Active days</th></tr></thead><tbody>'+
+  var ppOn=bps.some(function(b){return b[6]!=null}),tGA=0,tRep=0,tPP=0;rows.forEach(function(x){if(x.b&&bpNew){tGA+=x.b[3]||0;tRep+=x.b[4]||0;tPP+=x.b[6]||0}});
+  var h='<section class="section"><div class="sechead"><h2>Agent and RFO</h2><span class="note">'+(T?'Staff list of '+dlabel(S.staff.date)+' · ':'')+'GA, postpaid SIMs and replacements this month</span></div><div class="tablebox"><table class="compact lb"><thead><tr><th class="l">Role</th><th class="name l">Name</th>'+(showPh?'<th>Phone</th>':'')+(showSt?'<th>Joined</th><th>AON</th>':'')+'<th>GA</th><th>Postpaid SIM</th><th>Repl.</th><th>Active days</th></tr></thead><tbody>'+
     rows.map(function(x){var e=x.e,b=x.b,nm=e&&!e.none?e.n:(b?rsspCleanBp(b[0]):''),sub=e&&e.none?'<small>Not found in the staff list</small>':(e&&!e.a?'<small>Inactive</small>':(x.extra?'<small>Also sold here this month</small>':''));
       var d=e&&!e.none?Math.max(0,daysBetween(e.j,dhakaToday())):null;
       return '<tr><td class="l">'+rp(x.role)+'</td><td class="name"><b>'+(nm?esc(nm):'<span class="note">–</span>')+'</b>'+sub+'</td>'+
         (showPh?'<td>'+(e&&e.p?esc(e.p)+'<div class="cbtns"><a class="callbtn sm" href="tel:'+esc(e.p)+'">📞 Call</a><a class="callbtn wa sm" href="'+esc(waChatUrl(e.p))+'"'+(/Android/i.test(navigator.userAgent)?'':' target="_blank" rel="noopener"')+'>WhatsApp</a></div>':'–')+'</td>':'')+
         (showSt?'<td>'+(d!=null?esc(dfull(e.j)):'–')+'</td><td>'+(d!=null?aonPill(d,e.j):'–')+'</td>':'')+
-        '<td><b>'+(b&&bpNew?fmt(b[3]):(b?'–':'0'))+'</b></td><td>'+(b&&bpNew?fmt(b[4]):(b?'–':'0'))+'</td><td>'+(b?b[2]+'<span class="note">/'+elapsed+'</span>':'0')+'</td></tr>'}).join('')+
-    (bpNew&&rows.length>1?'<tr class="tot"><td class="l"><b>Total</b></td><td class="name"></td>'+(showPh?'<td></td>':'')+(showSt?'<td></td><td></td>':'')+'<td><b>'+fmt(tGA)+'</b></td><td><b>'+fmt(tRep)+'</b></td><td></td></tr>':'')+
-    '</tbody></table></div>'+(bps.length&&!bpNew?'<p class="note" style="margin-top:6px">Re-upload today\'s raw file to see GA and replacements per person.</p>':'')+(!T&&!S.preview&&S.canEdit?'<p class="note" style="margin-top:6px">Upload the <b>DH All Staff</b> report to add phone, joining date and AON.</p>':'')+'</section>';
+        '<td><b>'+(b&&bpNew?fmt(b[3]):(b?'–':'0'))+'</b></td><td>'+(b?(ppOn?fmt(b[6]||0):'–'):'0')+'</td><td>'+(b&&bpNew?fmt(b[4]):(b?'–':'0'))+'</td><td>'+(b?b[2]+'<span class="note">/'+elapsed+'</span>':'0')+'</td></tr>'}).join('')+
+    (bpNew&&rows.length>1?'<tr class="tot"><td class="l"><b>Total</b></td><td class="name"></td>'+(showPh?'<td></td>':'')+(showSt?'<td></td><td></td>':'')+'<td><b>'+fmt(tGA)+'</b></td><td><b>'+(ppOn?fmt(tPP):'–')+'</b></td><td><b>'+fmt(tRep)+'</b></td><td></td></tr>':'')+
+    '</tbody></table></div>'+(bps.length&&bpNew&&!ppOn?'<p class="note" style="margin-top:6px">Postpaid SIM per person fills in from your next Activation upload.</p>':'')+(bps.length&&!bpNew?'<p class="note" style="margin-top:6px">Re-upload today\'s raw file to see GA and replacements per person.</p>':'')+(!T&&!S.preview&&S.canEdit?'<p class="note" style="margin-top:6px">Upload the <b>DH All Staff</b> report to add phone, joining date and AON.</p>':'')+'</section>';
+  return h;
+}
+
+/* RSSP Detail: GA, replacement and FWA month by month for the last 12 months, split RFO and Agent (admin only: it reads the data bank) */
+function kpiLogRows(r){var D=bankData();if(!D)return null;var X=null;D.rows.forEach(function(x){if(x.code===r.code)X=x});if(!X)return [];
+  /* this month and last month are loaded in full: read them straight from the daily data so FWA and the role split are always there */
+  var live={};if(S.meta&&S.meta.month&&S.docs[r.code])live[S.meta.month]=bankMonthOf(S.docs[r.code]);
+  if(S.prev&&S.prev.meta&&S.prev.rssp&&S.prev.rssp[r.code])live[S.prev.meta.month]=bankMonthOf(S.prev.rssp[r.code]);
+  var ms=D.months.slice();Object.keys(live).forEach(function(m){if(ms.indexOf(m)<0)ms.push(m)});ms.sort();
+  return ms.filter(function(m){return X.m[m]||live[m]}).slice(-12).reverse().map(function(m){return {m:m,p:D.src[m]==='p'||(m===(S.meta&&S.meta.month)&&S.meta.asOf.slice(8,10)<S.meta.daysInMonth),v:Object.assign({},X.m[m]||{},live[m]||{})}})}
+function kpiLog(r){
+  if(!S.canEdit)return '';
+  var L=kpiLogRows(r);
+  var h='<section class="section"><div class="sechead"><h2>KPI log · last 12 months</h2><span class="note">Admin only · from the Achievement Data Bank and each Activation upload</span>'+(L&&L.length?xpButtons('kpiLog'):'')+'</div><p class="status" id="kpiLogStatus"></p>';
+  if(!L)return h+'<div class="panel"><p class="note">Upload the RSSP Achievement Data Bank in Upload &amp; Targets to see the month by month log.</p></div></section>';
+  if(!L.length)return h+'<div class="panel"><p class="note">No monthly figures for this RSSP yet.</p></div></section>';
+  S.kpiLogX={r:r,L:L};
+  var n=function(v){return v==null?'<span class="note">–</span>':fmt(v)},b=function(v){return v==null?'<span class="note">–</span>':'<b>'+fmt(v)+'</b>'};
+  var avg=function(k){var a=L.filter(function(x){return !x.p&&x.v[k]!=null}).map(function(x){return x.v[k]});return a.length?Math.round(a.reduce(function(s,v){return s+v},0)/a.length):null};
+  h+='<div class="tablebox"><table class="compact lb"><thead><tr><th class="name l" rowspan="2">Month</th><th colspan="3" class="brh robi">GA</th><th colspan="3" class="brh cirkle">Replacement</th><th colspan="3" class="brh" style="background:#0B8F6A;color:#fff">FWA</th></tr><tr>'+
+    ['Total','RFO','Agent','Total','RFO','Agent','Total','RFO','Agent'].map(function(t){return '<th class="sub">'+t+'</th>'}).join('')+'</tr></thead><tbody>'+
+    L.map(function(x){var v=x.v;return '<tr><td class="name"><b>'+MON[+x.m.slice(5,7)-1]+' '+x.m.slice(0,4)+'</b>'+(x.p?'<small>Month to date</small>':'')+'</td><td>'+b(v.ga)+'</td><td>'+n(v.rfo)+'</td><td>'+n(v.ag)+'</td><td>'+b(v.rep)+'</td><td>'+n(v.rr)+'</td><td>'+n(v.ra)+'</td><td>'+b(v.fwa)+'</td><td>'+n(v.fr)+'</td><td>'+n(v.fa)+'</td></tr>'}).join('')+
+    '<tr class="tot"><td class="name"><b>Monthly average</b><small>Full months only</small></td>'+['ga','rfo','ag','rep','rr','ra','fwa','fr','fa'].map(function(k){return '<td><b>'+(avg(k)==null?'–':fmt(avg(k)))+'</b></td>'}).join('')+'</tr></tbody></table></div>'+
+    '<p class="note">GA is split RFO and Agent for every month. The RFO and Agent split of replacement and FWA starts with Activation files uploaded from 4 Nov 2026: upload a month’s raw file again to fill it. Months that come only from the Data Bank Excel have GA and replacement but no FWA. – means not in the data.</p></section>';
+  return h;
+}
+function kpiLogSpec(){var X=S.kpiLogX,r=X.r;return {X:X,title:'KPI log · '+r.name,file:'kpi-log-'+String(r.name).toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+dhakaToday(),status:'kpiLogStatus',
+  sub:(r.area||'')+(r.territory?' · '+r.territory:'')+' · last '+X.L.length+' months · RFO and Agent'}}
+var KPI_COLS=[['ga','GA\nTotal'],['rfo','GA\nRFO'],['ag','GA\nAgent'],['rep','Repl.\nTotal'],['rr','Repl.\nRFO'],['ra','Repl.\nAgent'],['fwa','FWA\nTotal'],['fr','FWA\nRFO'],['fa','FWA\nAgent']];
+function kpiLogImage(){var Q=kpiLogSpec();xpImage({title:Q.title,sub:Q.sub,file:Q.file,status:Q.status,rows:Q.X.L,nameHead:'Month',nameW:360,
+  name:{v:function(x){return MON[+x.m.slice(5,7)-1]+' '+x.m.slice(0,4)},s:function(x){return x.p?'Month to date':''}},
+  cols:KPI_COLS.map(function(c){return {t:c[1],v:function(x){var v=x.v[c[0]];return v==null?'–':fmt(v)},bold:/^(ga|rep|fwa)$/.test(c[0])}}),
+  note:'– means not in the data. The RFO and Agent split of replacement and FWA starts with files uploaded from November 2026.'})}
+function kpiLogExcel(){var Q=kpiLogSpec();xpExcel({title:Q.title,sheet:'KPI log',file:Q.file,status:Q.status,
+  head:['Month','Month to date'].concat(KPI_COLS.map(function(c){return c[1].replace('\n',' ')})),widths:[12,14],
+  rows:Q.X.L.map(function(x){return [x.m,x.p?'Yes':''].concat(KPI_COLS.map(function(c){var v=x.v[c[0]];return v==null?null:v}))})})}
+
+/* RSSP Detail: this RSSP's SIM stock from the latest SIM Stock Details upload, same rules as the SIM Stock tab */
+function rsspStockTable(r){
+  var K=S.stock&&S.stock.latest,head='<section class="section"><div class="sechead"><h2>SIM stock</h2>';
+  if(!K)return head+'</div><div class="panel"><p class="note">SIM stock is not uploaded yet.</p></div></section>';
+  if(K.v===3)K=stkV3(K);if(K.v!==4)return head+'</div><div class="panel"><p class="note">Upload today’s SIM Stock Details file once more to see stock here.</p></div></section>';
+  var by={};by[r.code]=r;var LV=stkLive(K,[r],by),x=LV.RS[0];if(!x)return '';
+  var sd=dlabel(K.date)+' '+K.date.slice(0,4),age=daysBetween(K.date,dhakaToday());
+  var cell=function(n,k){return '<td>'+(n===0?'<span class="gac r">0</span>':n<STK_LVL[k]?'<span class="gac a">'+n+'</span>':'<b>'+fmt(n)+'</b>')+'</td>'};
+  var tr=0,ta=0;STK_CATS.forEach(function(c){tr+=x.pc[c[0]].r;if(c[0]!=='post')ta+=x.pc[c[0]].a});
+  /* old stock (DH lifted on or before 31 Dec 2025) at this RSSP: matched by code, or by the stock file's name for the same RSSP */
+  var nm=K.rssp[r.code]?LV.nk(K.rssp[r.code].name):LV.nk(x.name),old=(K.fifo||[]).filter(function(f){return f[4]<STK_FIFO&&(f[1]===r.code||(K.rssp[f[1]]&&LV.nk(K.rssp[f[1]].name)===nm))}),oR=old.filter(function(f){return f[3]==='R'}).length;
+  var cv=function(v){return v==null?'–':v>=100?'99+ days':v.toFixed(1)+' days'};
+  head+='<span class="note">Stock as of '+esc(sd)+(age>1?' · <b style="color:#B42318">'+age+' days old</b>':'')+'</span></div>';
+  if(!x.t&&!K.rssp[r.code]&&!LV.byName[nm])return head+'<div class="panel"><p class="note">This RSSP holds no SIMs in the stock file of '+esc(sd)+'.</p></div></section>';
+  var h=head+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">'+(x.ok?'<span class="gac g">Available · 10 Prepaid &amp; 5 Kit</span>':'<span class="gac r">Not Available · '+esc(x.fail.join(', '))+'</span>')+(x.zero.length?'<span class="gac r">Zero Stock: '+esc(x.zero.join(', '))+'</span>':'<span class="gac g">No zero stock</span>')+'</div>'+
+    '<div class="tablebox"><table class="compact lb trk"><thead><tr><th class="name l">Product</th><th class="brh robi">Robi</th><th class="brh cirkle">Cirkle</th><th>Total</th></tr></thead><tbody>'+
+    STK_CATS.map(function(c){var k=c[0],a=x.pc[k].a,isP=k==='post';return '<tr><td class="name"><b>'+esc(c[1])+'</b></td>'+cell(x.pc[k].r,k)+(isP?'<td><span class="note">–</span></td>':cell(a,k))+'<td>'+fmt(x.pc[k].r+(isP?0:a))+'</td></tr>'}).join('')+
+    '<tr class="tot"><td class="name"><b>Total</b></td><td><b>'+fmt(tr)+'</b></td><td><b>'+fmt(ta)+'</b></td><td><b>'+fmt(tr+ta)+'</b></td></tr></tbody></table></div>'+
+    '<div class="panel" style="margin-top:8px;display:grid;gap:6px"><div class="pline"><span>New SIM cover (last 7 days’ sales)</span><b class="'+(x.nc!=null&&x.nc<STK_LOW?'bad':'')+'">'+cv(x.nc)+'</b></div>'+
+    '<div class="pline"><span>Replacement SIM cover</span><b class="'+(x.rc!=null&&x.rc<STK_LOW?'bad':'')+'">'+cv(x.rc)+'</b></div>'+
+    '<div class="pline"><span>SIMs aged over 1 year</span><b class="'+(x.aged?'bad':'')+'">'+fmt(x.aged)+'</b></div>'+
+    '<div class="pline"><span>Old stock, sell first (lifted till 31 Dec 2025)</span><b class="'+(old.length?'bad':'')+'">'+fmt(old.length)+(old.length?' <span class="note">(Robi '+oR+' · Cirkle '+(old.length-oR)+')</span>':'')+'</b></div></div>'+
+    '<p class="note">Available = at least '+STK_NORM.pre+' Prepaid SIMs and '+STK_NORM.kit+' Single SIM Kits in both Robi and Cirkle. Yellow is below '+STK_LVL.pre+' for Kit and Prepaid, below '+STK_LVL.mnp+' for MNP and Postpaid; red is zero. Full list in the <button class="linkbtn" data-goto="stock">SIM Stock tab</button>.</p></section>';
   return h;
 }
 /* ---------- RFO & Agent ---------- */
@@ -646,12 +743,14 @@ function computeBps(cal){
   var src=(S.meta&&S.meta.bps)||{},out=[];
   Object.keys(src).forEach(function(id){var b=src[id];if(!b.names)return;
     var role=b.role||topKey(b.roles)||'Other',main=topKey(b.rssp)||topKey(b.rr||{}),I=main?infoFor(main):{name:'–',area:'Unassigned',territory:''};
+    if(main&&isClosedRssp(main))return;/* people of a closed RSSP are left out */
     if(S.area!=='All'&&I.area!==S.area)return;
     var daily=cal.dates.map(function(d){return (b.days||{})[d]||0}),ga=daily.reduce(function(a,v){return a+v},0),act=daily.filter(function(v){return v>0}).length;
     var low2=daily.filter(function(v){return v>=2}).length,LDp=lmtdDates(cal),pb=LDp&&S.prev.meta.bps?S.prev.meta.bps[id]:null,lm=LDp?(pb?LDp.reduce(function(a,d){return a+((pb.days||{})[d]||0)},0):0):null;
     var repM=b.rd?cal.dates.reduce(function(a,d){return a+(b.rd[d]||0)},0):(S.meta&&S.meta.bpRep?0:null);
+    var nm0=rsspCleanBp(topKey(b.names)),pp=null;if(b.pd)pp=cal.dates.reduce(function(a,d){return a+(b.pd[d]||0)},0);else{var dc=main&&S.docs&&S.docs[main];if(dc&&dc.bps)dc.bps.forEach(function(x){if(x[0]===nm0&&x[6]!=null)pp=(pp||0)+x[6]})}
     var sf=staffFor(id),aon=sf?Math.max(0,daysBetween(sf.j,dhakaToday())):null;
-    out.push({rep:repM,aon:aon,join:sf?sf.j:'',sf:sf,low2:low2,lm:lm,id:id,name:rsspCleanBp(topKey(b.names)),role:role,rssp:I.name,code:main,ga:ga,active:act,perDay:act?ga/act:0,last:daily[daily.length-1]||0,daily:daily});
+    out.push({pp:pp,rep:repM,aon:aon,join:sf?sf.j:'',sf:sf,low2:low2,lm:lm,id:id,name:rsspCleanBp(topKey(b.names)),role:role,rssp:I.name,code:main,ga:ga,active:act,perDay:act?ga/act:0,last:daily[daily.length-1]||0,daily:daily});
   });
   out.sort(function(a,b){return b.ga-a.ga||a.name.localeCompare(b.name)});
   return out;
@@ -696,17 +795,30 @@ function viewBp(rows,f,cal,role){
     h+='<section class="section"><div class="sechead"><h2>Non performing Agents</h2><span class="note">'+npa.length+' of '+mine.length+' Agents behind target · achievement under time gone ('+pct(cal.tg)+') · lowest first</span>'+(npa.length?'<button class="imgbtn" type="button" id="npAgShare"><span aria-hidden="true">🖼️</span> Share as picture</button>':'')+'</div>'+
       (npa.length?'<div class="tablebox"><table class="compact lb">'+THL+'<tbody>'+npa.map(rowL).join('')+'</tbody></table></div><p class="note">Achieved = RSSP slot Agent GA ÷ month target. Green at or above time gone, yellow within 85% of it, red behind. Gap = GA still needed for the month target. Visible to admin only.</p><p class="status" id="npAgStatus"></p>':'<div class="panel"><p class="note">Every Agent is at or above time gone on target achievement.</p></div>')+'</section>';
   }
-  h+='<section class="section"><div class="sechead"><h2>'+(isR?'BP leaderboard':'Agent Leaderboard')+'</h2></div>';
-  var THEAD='<thead><tr><th>#</th><th class="name l">BP</th><th>AON</th><th>GA MTD</th><th>SIM Repl.</th>'+(tgtOn?'<th>Target</th><th>Achieved</th><th>Needs / day</th>':'')+(LDb?'<th>LMTD</th><th>vs LMTD</th>':'')+'<th>Days ≥2 GA</th><th>Active days</th><th>GA / day</th>'+cal.dates.slice(-5).map(function(d){return '<th class="d5">'+dlabel(d)+'</th>'}).join('')+'</tr></thead>';
-  var rowH=function(b,i){var low=(b.role==='RFO'&&b.ga<10)||(b.role==='Agent'&&b.ga<5);return '<tr class="'+(b.ga?'':'zero')+'"><td class="rank">'+(i+1)+'</td><td class="name"><b>'+esc(b.name)+'</b>'+starTag('bp',b.id)+'<small>'+(b.code?'<button class="linkbtn" data-open="'+esc(b.code)+'">'+esc(b.rssp)+'</button>':'–')+'</small></td><td>'+aonPill(b.aon,b.join)+'</td><td>'+(low?'<span class="pill crit">'+fmt(b.ga)+'</span>':'<b>'+fmt(b.ga)+'</b>')+'</td><td>'+(b.rep==null?'–':fmt(b.rep))+'</td>'+(tgtOn?(function(){var x=slotBy[b.code],t=x?(isR?x.r.rfoT:x.r.agT):0,g=x?(isR?x.rfo:x.agent):0;return '<td>'+(t?fmt(t):'–')+'</td><td>'+ach(g,t)+'</td><td>'+nd(g,t)+'</td>'})():'')+(LDb?'<td>'+(b.lm?fmt(b.lm):'–')+'</td><td>'+grCell(b.ga,b.lm)+'</td>':'')+'<td><span class="pill '+(b.low2>=cal.elapsed*.75?'good':b.low2>=cal.elapsed/2?'warn':'crit')+'">'+b.low2+'</span><span class="note">/'+cal.elapsed+'</span></td><td>'+b.active+'<span class="note">/'+cal.elapsed+'</span></td><td>'+b.perDay.toFixed(1)+'</td>'+b.daily.slice(-5).map(function(v){return '<td class="d5"><span class="gac '+(v>=2?'g':v===1?'a':'r')+'">'+v+'</span></td>'}).join('')+'</tr>'};
-  h+='<div class="tablebox"><table class="compact lb">'+THEAD+'<tbody>'+shown.map(rowH).join('')+
+  var LBT=isR?'RFO Leaderboard':'Agent Leaderboard';
+  /* Zero GA on a chosen day: only people working that day (first sale on or before it; a replaced BP stops at their last sale) */
+  S.lbZero=S.lbZero||{};var zd=S.lbZero[role]||'',zi=zd?cal.dates.indexOf(zd):-1;if(zi<0)zd='';
+  if(zd){var fst=function(b){for(var k=0;k<b.daily.length;k++)if(b.daily[k])return k;return -1},lst=function(b){for(var k=b.daily.length-1;k>=0;k--)if(b.daily[k])return k;return -1},cur={};
+    mine.forEach(function(b){var l=lst(b),k=b.code||'';if(l>=0&&(!cur[k]||l>cur[k].l))cur[k]={id:b.id,l:l}});
+    shown=mine.filter(function(b){if(b.daily[zi])return false;var f0=fst(b);if(b.join&&b.join>zd)return false;if(f0<0)return !!b.join&&b.join<=zd;if(f0>zi)return false;return (cur[b.code||'']&&cur[b.code||''].id===b.id)||lst(b)>=zi}).sort(function(p,q){return (p.rssp||'').localeCompare(q.rssp||'')||p.name.localeCompare(q.name)});
+    LBT+=' · Zero GA on '+dlabel(zd)}
+  var zSel='<label class="note" style="display:flex;gap:6px;align-items:center">Zero GA on <select id="lbZd" data-role="'+role+'"><option value="">All days (off)</option>'+cal.dates.slice().reverse().map(function(d){return '<option value="'+d+'"'+(d===zd?' selected':'')+'>'+dlabel(d)+'</option>'}).join('')+'</select></label>';
+  S.lbExport={title:LBT,zd:zd,isR:isR,cal:cal,tgtOn:tgtOn,LDb:LDb,rows:shown.map(function(b){var x=slotBy[b.code],t=tgtOn&&x?(isR?x.r.rfoT:x.r.agT):0,g=x?(isR?x.rfo:x.agent):0;
+    return {name:b.name,role:b.role,rssp:b.rssp,code:b.code||'',aon:b.aon,join:b.join||'',ga:b.ga,pp:b.pp,rep:b.rep,t:t,g:g,a:t?g/t:null,nd:t?nd(g,t):null,lm:b.lm,low2:b.low2,active:b.active,perDay:b.perDay,daily:b.daily}})};
+  h+='<section class="section"><div class="sechead"><h2>'+LBT+'</h2>'+zSel+(shown.length?'<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="imgbtn" type="button" id="lbImg"><span aria-hidden="true">🖼️</span> Share as picture</button><button class="imgbtn" type="button" id="lbXls"><span aria-hidden="true">📊</span> Excel</button></span>':'')+'</div><p class="status" id="lbStatus"></p>'+(zd?'<p class="note"><b>'+shown.length+' '+(isR?'RFO':'Agent')+(shown.length===1?'':'s')+' with 0 GA on '+dlabel(zd)+'</b> out of '+mine.length+'. People who had not started yet or had already been replaced that day are left out.</p>'+(shown.length?'':'<div class="panel"><p class="note">Everyone sold at least 1 GA on '+dlabel(zd)+'.</p></div>'):'');
+  var THEAD='<thead><tr><th>#</th><th class="name l">BP</th><th>AON</th><th>GA MTD</th><th>Postpaid Sale</th><th>SIM Repl.</th>'+(tgtOn?'<th>Target</th><th>Achieved</th><th>Needs / day</th>':'')+(LDb?'<th>LMTD</th><th>vs LMTD</th>':'')+'<th>Days ≥2 GA</th><th>Active days</th><th>GA / day</th>'+cal.dates.slice(-5).map(function(d){return '<th class="d5">'+dlabel(d)+'</th>'}).join('')+'</tr></thead>';
+  var rowH=function(b,i){var low=(b.role==='RFO'&&b.ga<10)||(b.role==='Agent'&&b.ga<5);return '<tr class="'+(b.ga?'':'zero')+'"><td class="rank">'+(i+1)+'</td><td class="name"><b>'+esc(b.name)+'</b>'+starTag('bp',b.id)+'<small>'+(b.code?'<button class="linkbtn" data-open="'+esc(b.code)+'">'+esc(b.rssp)+'</button>':'–')+'</small></td><td>'+aonPill(b.aon,b.join)+'</td><td>'+(low?'<span class="pill crit">'+fmt(b.ga)+'</span>':'<b>'+fmt(b.ga)+'</b>')+'</td><td>'+(b.pp==null?'–':b.pp?'<b>'+fmt(b.pp)+'</b>':'0')+'</td><td>'+(b.rep==null?'–':fmt(b.rep))+'</td>'+(tgtOn?(function(){var x=slotBy[b.code],t=x?(isR?x.r.rfoT:x.r.agT):0,g=x?(isR?x.rfo:x.agent):0;return '<td>'+(t?fmt(t):'–')+'</td><td>'+ach(g,t)+'</td><td>'+nd(g,t)+'</td>'})():'')+(LDb?'<td>'+(b.lm?fmt(b.lm):'–')+'</td><td>'+grCell(b.ga,b.lm)+'</td>':'')+'<td><span class="pill '+(b.low2>=cal.elapsed*.75?'good':b.low2>=cal.elapsed/2?'warn':'crit')+'">'+b.low2+'</span><span class="note">/'+cal.elapsed+'</span></td><td>'+b.active+'<span class="note">/'+cal.elapsed+'</span></td><td>'+b.perDay.toFixed(1)+'</td>'+b.daily.slice(-5).map(function(v){return '<td class="d5"><span class="gac '+(v>=2?'g':v===1?'a':'r')+'">'+v+'</span></td>'}).join('')+'</tr>'};
+  S.lbAll=S.lbExport.rows;S.lbBase=LBT;S.lbRole=role;
+  h+=(shown.length?'<div class="lbtool"><input type="search" id="lbQ" placeholder="🔍 Search name, RSSP or code" autocomplete="off"><select id="lbK">'+lbKpis(isR,tgtOn,LDb,cal).map(function(k){return '<option value="'+k[0]+'">'+k[1]+'</option>'}).join('')+'</select>'+lbRangeSel('lbGa','GA MTD',isR?[[0,0],[1,9],[10,29],[30,59],[60,99],[100]]:[[0,0],[1,4],[5,9],[10,19],[20,29],[30]])+lbRangeSel('lbPp','Postpaid Sale',[[0,0],[1,2],[3,5],[6,9],[10]])+lbRangeSel('lbRp','SIM Repl.',[[0,0],[1,9],[10,19],[20,39],[40]])+'<button class="linkbtn" type="button" id="lbClr">Clear</button><span class="note" id="lbCnt"></span></div>':'');
+  h+='<div class="tablebox"><table class="compact lb">'+THEAD+'<tbody id="lbBody">'+shown.map(function(b,i){return rowH(b,i).replace('<tr ','<tr data-i="'+i+'" ')}).join('')+
   '</tbody></table></div>'+(tgtOn?'<p class="note">Target, Achieved and Needs / day are for the RSSP slot and visible to admin only. Green = achievement at or above time gone ('+pct(cal.tg)+'), yellow = within 85% of it, red = behind. Needs / day = GA per remaining day to reach target.</p>':'')+'<p class="note">Red GA marks an RFO under 10 or an Agent under 5 GA this month. Days ≥2 GA counts days this month with 2 or more GA: green at 75% of days or more, yellow from 50%, red below half. The last 5 days show daily GA: green 2 or more, yellow 1, red 0. AON: red under 1 month, yellow under 6 months, green 6 months or more.</p></section>';
+  if(!isR)h+=wmsDaySection(f,mine,cal);
   /* Non performing RFO: RSSP slot RFO GA below 80% of its MTD target (admin only, since targets are admin only) */
   if(isR&&tgtOn){
     var np=mine.map(function(b){var x=slotBy[b.code],t=x?x.r.rfoT:0,g=x?x.rfo:0;return {b:b,t:t,g:g,a:t?g/t:null}}).filter(function(o){return o.t&&o.a<0.8}).sort(function(p,q){return p.a-q.a});
     S.npExport={cal:cal,LDb:LDb,rows:np.map(function(o){var b=o.b;return {name:b.name,rssp:b.rssp,aon:b.aon,ga:b.ga,t:o.t,g:o.g,a:o.a,nd:nd(o.g,o.t),lm:b.lm,low2:b.low2,active:b.active,perDay:b.perDay,d5:b.daily.slice(-5)}})};
     h+='<section class="section"><div class="sechead"><h2>Non performing RFO</h2><span class="note">'+np.length+' RFO'+(np.length===1?'':'s')+' below 80% of MTD GA target</span>'+(np.length?'<button class="imgbtn" type="button" id="npShare"><span aria-hidden="true">🖼️</span> Share as picture</button>':'')+'</div>'+
-      (np.length?'<div class="tablebox"><table class="compact lb">'+THEAD+'<tbody>'+np.map(function(o,i){return rowH(o.b,i)}).join('')+'</tbody></table></div><p class="note">Sorted from the lowest achievement. Same columns as the BP leaderboard. The picture is 8K (7680 px wide).</p><p class="status" id="npStatus"></p>':'<div class="panel"><p class="note">Every RFO is at or above 80% of their MTD GA target.</p></div>')+'</section>';
+      (np.length?'<div class="tablebox"><table class="compact lb">'+THEAD+'<tbody>'+np.map(function(o,i){return rowH(o.b,i)}).join('')+'</tbody></table></div><p class="note">Sorted from the lowest achievement. Same columns as the RFO Leaderboard. The picture is 8K (7680 px wide).</p><p class="status" id="npStatus"></p>':'<div class="panel"><p class="note">Every RFO is at or above 80% of their MTD GA target.</p></div>')+'</section>';
   }
   chartJobs.push(function(){
   });
@@ -749,6 +861,85 @@ function npExportImage(kind){
     if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:TT}).then(function(){setStatus(ST,'Picture shared.','ok')}).catch(function(e){if(e&&e.name==='AbortError')setStatus(ST,'Sharing cancelled.','');else down()});
     else down()},'image/png');
 }
+
+/* Leaderboard export: 8K picture and Excel file */
+function lbExportImage(){
+  var E=S.lbExport;if(!E||!E.rows.length)return;var cal=E.cal,L=E.rows,d=cal.dates[cal.dates.length-1],d5=cal.dates.slice(-5),n5=d5.length,TT=E.title;
+  var W=2400,P=60,RH=100,top=300,H=top+95+L.length*RH+130,K=Math.min(7680/W,16000/H),c=document.createElement('canvas');c.width=Math.round(W*K);c.height=Math.round(H*K);var x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';
+  var F="'Barlow Condensed','Segoe UI',Arial,sans-serif",B="'Source Sans 3','Segoe UI',Arial,sans-serif";
+  x.fillStyle='#F4F7FA';x.fillRect(0,0,W,H);var g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#E4002B');g.addColorStop(.55,'#F0447A');g.addColorStop(1,'#FFA62B');x.fillStyle=g;x.fillRect(0,0,W,14);
+  var lg=document.querySelector('img.logo');if(lg&&lg.complete&&lg.naturalWidth){var lh=120,lw=lh*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,W-P-lw,50,lw,lh)}
+  x.fillStyle='#141C24';x.font='800 72px '+F;x.fillText(TT,P,120);
+  x.fillStyle='#5A6570';x.font='500 34px '+B;x.fillText((S.area==='All'?'Chandpur Region':S.area)+' · MTD till '+dlabel(d)+' '+d.slice(0,4)+' · '+L.length+' '+(E.isR?'RFOs':'Agents')+' · Time gone '+pct(cal.tg),P,175);
+  var cols=[['AON',1],['GA\nMTD',1],['Post-\npaid',1],['SIM\nRepl.',1]];if(E.tgtOn)cols.push(['Target',1],['Achieved',1.2],['Needs\n/ day',1]);if(E.LDb)cols.push(['LMTD',1],['vs\nLMTD',1.1]);cols.push(['Days\n≥2 GA',1.2],['Active\ndays',1.1],['GA /\nday',1]);d5.forEach(function(dd){cols.push([dlabel(dd).replace(' ','\n'),.8])});
+  var nameX=P+90,nameW=560,x0=nameX+nameW+20,tw=cols.reduce(function(a,c){return a+c[1]},0),uw=(W-P-20-x0)/tw,cx=[],acc=x0;cols.forEach(function(cl){cx.push(acc+cl[1]*uw/2);acc+=cl[1]*uw});
+  x.fillStyle='#FFFFFF';x.strokeStyle='#DCE3EA';x.lineWidth=2;x.beginPath();if(x.roundRect)x.roundRect(P,top-56,W-2*P,105+L.length*RH,24);else x.rect(P,top-56,W-2*P,105+L.length*RH);x.fill();x.stroke();
+  var ctr=function(t,cxx,y){x.textAlign='center';x.fillText(t,cxx,y);x.textAlign='left'};
+  x.fillStyle='#5A6570';x.font='700 26px '+B;ctr('#',P+45,top);x.fillText('BP',nameX,top);cols.forEach(function(cl,i){var ls=cl[0].toUpperCase().split('\n');if(ls.length>1){ctr(ls[0],cx[i],top-15);ctr(ls[1],cx[i],top+15)}else ctr(ls[0],cx[i],top)});x.fillStyle='#E3E8EE';x.fillRect(P,top+30,W-2*P,3);
+  var fit=function(s,w){s=String(s==null?'':s);if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'};
+  var pill=function(t,cxx,y,bg,fg,fs){x.font='700 '+(fs||30)+'px '+B;var w=x.measureText(t).width+34;x.fillStyle=bg;x.beginPath();if(x.roundRect)x.roundRect(cxx-w/2,y-30,w,48,24);else x.rect(cxx-w/2,y-30,w,48);x.fill();x.fillStyle=fg;ctr(t,cxx,y+4)};
+  var TONE={g:['#D7F7E8','#0E7A52'],a:['#FFF1CC','#8A5A00'],r:['#FDE2E0','#B42318']};
+  L.forEach(function(r,i){var y=top+78+i*RH,k=0;if(i){x.fillStyle='#EDF1F5';x.fillRect(P+16,y-50,W-2*P-32,2)}
+    x.fillStyle='#8A949E';x.font='700 32px '+B;ctr(String(i+1),P+45,y+4);
+    x.fillStyle='#141C24';x.font='700 36px '+B;x.fillText(fit(r.name,nameW),nameX,y-4);x.fillStyle='#0B5FA8';x.font='600 26px '+B;x.fillText(fit(r.rssp||'–',nameW),nameX,y+30);
+    var num=function(t,bold,col){x.fillStyle=col||'#141C24';x.font=(bold?'700':'500')+' 34px '+B;ctr(t,cx[k],y+6);k++};
+    if(r.aon==null)num('–');else{var at=r.aon<30?'r':r.aon<182?'a':'g';pill(aonFmt(r.aon),cx[k],y,TONE[at][0],TONE[at][1],28);k++}
+    var low=(r.role==='RFO'&&r.ga<10)||(r.role==='Agent'&&r.ga<5);if(low){pill(fmt(r.ga),cx[k],y,TONE.r[0],TONE.r[1]);k++}else num(fmt(r.ga),1);
+    num(r.pp==null?'–':fmt(r.pp),r.pp>0);num(r.rep==null?'–':fmt(r.rep));
+    if(E.tgtOn){num(r.t?fmt(r.t):'–');if(r.t){var tn=r.a>=cal.tg?'g':r.a>=cal.tg*.85?'a':'r';pill(pct(r.a),cx[k],y,TONE[tn][0],TONE[tn][1]);k++}else num('–');num(r.nd==null?'–':String(r.nd),1)}
+    if(E.LDb){num(r.lm?fmt(r.lm):'–');if(!r.lm)num(r.lm===0&&r.ga?'New':'–');else{var gr=r.ga/r.lm-1;num((gr>=0?'▲ ':'▼ ')+Math.abs(gr*100).toFixed(0)+'%',1,gr>=0?'#0E7A52':'#B42318')}}
+    var dt=r.low2>=cal.elapsed*.75?'g':r.low2>=cal.elapsed/2?'a':'r';pill(r.low2+'/'+cal.elapsed,cx[k],y,TONE[dt][0],TONE[dt][1]);k++;
+    num(r.active+'/'+cal.elapsed);num(r.perDay.toFixed(1));
+    r.daily.slice(-n5).forEach(function(v){var t=v>=2?'g':v===1?'a':'r';pill(String(v),cx[k],y,TONE[t][0],TONE[t][1],28);k++})});
+  x.fillStyle='#8A949E';x.font='500 28px '+B;x.fillText('Red GA = RFO under 10 or Agent under 5 GA. Days ≥2 GA: green at 75% of days, yellow from 50%, red below. Last days: green 2+, yellow 1, red 0.',P,H-80);x.fillText('RSSP Business Tracker · '+location.host,P,H-40);
+  setStatus('lbStatus','Preparing the picture…');
+  c.toBlob(function(b){var name=(E.isR?'rfo-leaderboard-':'agent-leaderboard-')+(E.zd?'zero-ga-'+E.zd:d)+'.png',file=new File([b],name,{type:'image/png'});
+    var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);setStatus('lbStatus','Picture downloaded.','ok')};
+    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:TT}).then(function(){setStatus('lbStatus','Picture shared.','ok')}).catch(function(e){if(e&&e.name==='AbortError')setStatus('lbStatus','Sharing cancelled.','');else down()});
+    else down()},'image/png');
+}
+function lbExportXlsx(){var E=S.lbExport;if(!E||!E.rows.length)return;var cal=E.cal,d=cal.dates[cal.dates.length-1];
+  var build=function(X){
+    var hd=['#','BP','Role','RSSP','RSSP code','AON (days)','Joined','GA MTD','Postpaid Sale','SIM Repl.'];if(E.tgtOn)hd.push('Target','Slot GA','Achieved %','Needs / day');if(E.LDb)hd.push('LMTD','vs LMTD %');hd.push('Days ≥2 GA','Active days','GA / day');cal.dates.forEach(function(dd){hd.push(dlabel(dd))});
+    var rows=[hd].concat(E.rows.map(function(r,i){var o=[i+1,r.name,r.role,r.rssp,r.code,r.aon,r.join,r.ga,r.pp,r.rep];
+      if(E.tgtOn)o.push(r.t||null,r.t?r.g:null,r.t?Math.round(r.a*1000)/10:null,r.nd);
+      if(E.LDb)o.push(r.lm,r.lm?Math.round((r.ga/r.lm-1)*1000)/10:null);
+      o.push(r.low2,r.active,Math.round(r.perDay*10)/10);return o.concat(r.daily)}));
+    var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=hd.map(function(h,i){return {wch:i===1||i===3?26:Math.max(8,h.length+2)}});ws['!freeze']={xSplit:2,ySplit:1};
+    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,E.isR?'RFO leaderboard':'Agent leaderboard');
+    var name=(E.isR?'rfo-leaderboard-':'agent-leaderboard-')+(E.zd?'zero-ga-'+E.zd:d),xf=new File([X.write(wb,{bookType:'xlsx',type:'array'})],name+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    var cf=new File(['﻿'+X.utils.sheet_to_csv(ws)],name+'.csv',{type:'text/csv'}),can=function(f){try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+    var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(xf);a.download=xf.name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);setStatus('lbStatus','Excel file downloaded. Find it in your Downloads to open or share it.','ok')};
+    var share=function(file,msg){navigator.share({files:[file],title:E.title}).then(function(){setStatus('lbStatus',msg,'ok')}).catch(function(e){if(e&&e.name==='AbortError'){setStatus('lbStatus','Sharing cancelled.','');return}down()})};
+    if(can(xf))share(xf,'Excel file shared.');else if(can(cf))share(cf,'Shared as a spreadsheet file (CSV), which opens in Excel and Google Sheets.');else down()};
+  var fail=function(e){setStatus('lbStatus','Could not make the Excel file: '+(e&&e.message||e),'err')};
+  if(window.XLSX){try{build(window.XLSX)}catch(e){fail(e)}return}
+  setStatus('lbStatus','Preparing the Excel file…');loadXLSX().then(function(X){try{build(X)}catch(e){fail(e)}}).catch(fail)}
+
+/* Leaderboard search + KPI filter: works on the rows already shown, keeps exports in step */
+function lbKpis(isR,tgtOn,LDb,cal){var ld=dlabel(cal.dates[cal.dates.length-1]);var k=[['','All KPIs']];
+  if(tgtOn)k.push(['ach','Target achieved (≥100%)'],['pace','On pace (≥ time gone)'],['behind','Behind pace (< time gone)'],['b80','Below 80% of pace']);
+  k.push(['low',isR?'Low GA (under 10 MTD)':'Low GA (under 5 MTD)'],['zlast','0 GA on '+ld+' (last day)'],['z2','0 GA in any of the last 5 days'],['d2','Days ≥2 GA under 50%'],['act','Active days under 85%']);
+  if(LDb)k.push(['down','Down vs LMTD'],['up','Up vs LMTD']);
+  k.push(['new','New (AON under 1 month)'],['top10','Top 10 by GA'],['bot10','Bottom 10 by GA']);return k}
+function lbKpiPass(k,r,E,rank,n){var c=E.cal,tg=c.tg;switch(k){
+  case 'ach':return r.a!=null&&r.a>=1;case 'pace':return r.a!=null&&r.a>=tg;case 'behind':return r.a!=null&&r.a<tg;case 'b80':return r.a!=null&&r.a<tg*.8;
+  case 'low':return r.ga<(E.isR?10:5);case 'zlast':return !r.daily[r.daily.length-1];case 'z2':return r.daily.slice(-5).some(function(v){return !v});
+  case 'd2':return r.low2<c.elapsed/2;case 'act':return r.active<c.elapsed*.85;case 'down':return r.lm!=null&&r.ga<r.lm;case 'up':return r.lm!=null&&r.ga>r.lm;
+  case 'new':return r.aon!=null&&r.aon<30;case 'top10':return rank<10;case 'bot10':return rank>=n-10;default:return true}}
+function lbApply(){var E=S.lbExport,A=S.lbAll,tb=$('lbBody');if(!E||!A||!tb)return;
+  var q=$('lbQ'),ks=$('lbK'),qv=(q?q.value:'').trim().toLowerCase(),kv=ks?ks.value:'',ids=[],n=A.length;
+  var RG=[['lbGa','ga','GA'],['lbPp','pp','Postpaid'],['lbRp','rep','SIM Repl.']].map(function(x){var el=$(x[0]),v=el?el.value:'';return {id:x[0],f:x[1],l:x[2],v:v,lo:v?+v.split('-')[0]:0,hi:v&&v.split('-')[1]!==''?+v.split('-')[1]:Infinity,t:v&&el?el.options[el.selectedIndex].text:''}}),rv=RG.some(function(g){return g.v});
+  S.lbF=S.lbF||{};S.lbF[S.lbRole]={q:q?q.value:'',k:kv,r:RG.map(function(g){return g.v})};
+  A.forEach(function(r,i){var hay=(r.name+' '+r.rssp+' '+r.code).toLowerCase();if((!qv||qv.split(/\s+/).every(function(w){return hay.indexOf(w)>=0}))&&lbKpiPass(kv,r,E,i,n)&&RG.every(function(g){if(!g.v)return true;var x=r[g.f];return x!=null&&x>=g.lo&&x<=g.hi}))ids.push(i)});
+  var set={},no=0;ids.forEach(function(i){set[i]=1});
+  [].forEach.call(tb.querySelectorAll('tr[data-i]'),function(tr){var on=!!set[tr.getAttribute('data-i')];tr.style.display=on?'':'none';if(on){no++;var rk=tr.querySelector('.rank');if(rk)rk.textContent=no}});
+  var lab=ks&&kv?ks.options[ks.selectedIndex].text:'',sub=[lab].concat(RG.filter(function(g){return g.v}).map(function(g){return g.l+' '+g.t})).concat([qv?'“'+(q.value.trim())+'”':'']).filter(Boolean).join(' · ');
+  E.rows=ids.map(function(i){return A[i]});E.title=S.lbBase+(sub?' · '+sub:'');
+  var c=$('lbCnt');if(c)c.innerHTML=(kv||qv||rv)?'<b>'+ids.length+'</b> of '+n+' shown'+(ids.length?'':' · nobody matches'):'';
+  var cl=$('lbClr');if(cl)cl.style.visibility=(kv||qv||rv)?'visible':'hidden'}
+
+function lbRangeSel(id,lab,B){return '<select id="'+id+'" title="'+lab+'"><option value="">'+lab+': any</option>'+B.map(function(b){var v=b[0]+'-'+(b.length>1?b[1]:''),t=b.length<2?b[0]+'+':b[0]===b[1]?String(b[0]):b[0]+'–'+b[1];return '<option value="'+v+'">'+lab+': '+t+'</option>'}).join('')+'</select>'}
 /* ---------- WiFi ---------- */
 function viewWifi(rows,f,cal){
   var wifi=f.reduce(function(a,r){return a+r.wifi},0),tgt=f.reduce(function(a,r){return a+r.wifiT},0);
@@ -803,14 +994,16 @@ function viewWifi(rows,f,cal){
     '</div></section>';
     // area summary
     var areas={};dhs.forEach(function(x){var A=areas[x.area]||(areas[x.area]={w:[0,0,0,0],t:0,ld:0,dh:0,z:0,tg:0});x.w.forEach(function(v,i){A.w[i]+=v});A.t+=x.t;A.ld+=x.ld;A.dh++;if(!x.t)A.z++;if(x.tg)A.tg+=x.tg.fwa});
+    var dhSortedX=function(){return DT?dhs.slice().sort(function(a,b){var x=a.tg&&a.tg.fwa?a.t/a.tg.fwa:-1,y=b.tg&&b.tg.fwa?b.t/b.tg.fwa:-1;return (y-x)||(b.t-a.t)||a.name.localeCompare(b.name)}):dhs};
     var an=Object.keys(areas).sort(function(a,b){return areas[b].t-areas[a].t||a.localeCompare(b)});
     var row=function(lbl,X,extra){return '<td>'+extra+'</td><td><b>'+fmt(X.t)+'</b></td><td>'+fmt(X.w[0])+'</td><td>'+fmt(X.t-X.w[0])+'</td><td>'+(X.t?pct(X.w[0]/X.t):'–')+'</td><td>'+fmt(X.ld)+'</td><td>'+(T?pct(X.t/T):'–')+'</td>'};
-    h+='<section class="section"><div class="sechead"><h2>Area WiFi summary</h2><span class="note">By channel, month to date</span></div><div class="tablebox"><table class="compact"><thead><tr><th class="name l">Area</th><th>DHs</th><th>Total</th><th>RSSP</th><th>DH Sale</th><th>RSSP share</th><th>Last day</th><th>Share of region</th>'+tgHead+'</tr></thead><tbody>'+
+    S.wifiX={an:an,areas:areas,dhs:dhSortedX(),T:T,tot:tot,oth:oth,LD:LD,TG:TG,DT:!!DT,LDW:!!LDW,lm:dhLm,cal:cal,lastD:lastD};
+    h+='<section class="section"><div class="sechead"><h2>Area WiFi summary</h2><span class="note">By channel, month to date</span>'+xpButtons('wifiDh')+'</div><p class="status" id="wifiDhStatus"></p><div class="tablebox"><table class="compact"><thead><tr><th class="name l">Area</th><th>DHs</th><th>Total</th><th>RSSP</th><th>DH Sale</th><th>RSSP share</th><th>Last day</th><th>Share of region</th>'+tgHead+'</tr></thead><tbody>'+
       an.map(function(n){var A=areas[n];return '<tr class="'+(A.t?'':'zero')+'"><td class="name">'+esc(n)+'</td>'+row(n,A,A.dh+(A.z?' <small style="display:inline;color:var(--crit)">('+A.z+' zero)</small>':''))+tgCells(A.t,A.tg)+'</tr>'}).join('')+
       (an.length>1?'<tr class="tot"><td class="name"><b>Total</b></td><td><b>'+dhs.length+'</b></td><td><b>'+fmt(T)+'</b></td><td><b>'+fmt(tot[0])+'</b></td><td><b>'+fmt(oth)+'</b></td><td><b>'+(T?pct(tot[0]/T):'–')+'</b></td><td><b>'+fmt(LD)+'</b></td><td><b>100%</b></td>'+tgCells(T,TG.fwa)+'</tr>':'')+
       '</tbody></table></div></section>';
     // DH table
-    var dhSorted=DT?dhs.slice().sort(function(a,b){var x=a.tg&&a.tg.fwa?a.t/a.tg.fwa:-1,y=b.tg&&b.tg.fwa?b.t/b.tg.fwa:-1;return (y-x)||(b.t-a.t)||a.name.localeCompare(b.name)}):dhs;
+    var dhSorted=dhSortedX();
     var dhOn=DT?dhs.filter(function(x){return x.tg&&x.tg.fwa&&x.t>=x.tg.fwa*cal.tg}).length:0;
     h+='<section class="section"><div class="sechead"><h2>DH wise WiFi sales</h2><span class="note">'+dhs.length+' distribution houses · '+dhs.filter(function(x){return !x.t}).length+' with zero WiFi'+(DT?' · '+dhOn+' on pace for target · targets visible to you only':'')+'</span></div><div class="tablebox"><table class="compact"><thead><tr><th class="name l">DH</th><th>Total</th>'+tgHead+(LDW?'<th>LMTD</th><th>vs LMTD</th>':'')+'<th>RSSP</th><th>DH Sale</th><th>Last day</th></tr></thead><tbody>'+
       dhSorted.map(function(x){var l7=cal.dates.slice(-7).map(function(d){var v=x.d[d]||[0,0];return v[0]+v[1]});return '<tr class="'+(x.t?'':'zero')+'"><td class="name">'+esc(x.name)+'</td><td><b>'+fmt(x.t)+'</b></td>'+tgCells(x.t,x.tg&&x.tg.fwa,x.tg?'RSSP '+fmt(x.tg.rssp)+' · DH '+fmt(x.tg.dh):'')+(LDW?'<td>'+fmt(dhLm(x.name))+'</td><td>'+grCell(x.t,dhLm(x.name))+'</td>':'')+'<td>'+fmt(x.w[0])+'</td><td>'+fmt(x.t-x.w[0])+'</td><td>'+fmt(x.ld)+'</td></tr>'}).join('')+
@@ -834,107 +1027,8 @@ function viewWifi(rows,f,cal){
   return h;
 }
 
-var CHANGELOG=[
-  ['2026-10-28','Supervisor','Activation and replacement: removed the Zero-GA days column'],
-  ['2026-10-28','Supervisor','Needs attention: removed the stock-out risk and bike compliance cards'],
-  ['2026-10-28','RSSP Detail','Agent and RFO table and Brand promoters merged: one table with contact, joining date, AON, GA, replacements and active days'],
-  ['2026-10-28','Morning Brief','Weekly digest: removed the zero GA days and late check-in card and lists'],
-  ['2026-10-28','Morning Brief','Weekly digest redesigned: coloured cards with week-on-week change, GA day by day against the week before, top, most improved, biggest drop and needs a push, and a SUP table'],
-  ['2026-10-28','Morning Brief','Zero SIM stock RSSPs card replaces the 10 + 5 stock card'],
-  ['2026-10-28','Morning Brief','Action list: removed Zero SIM stock, Checked in after 10:00 AM, No IEMB check-in and Campaigns ending soon (also left out of the WhatsApp brief)'],
-  ['2026-10-28','Download','Apps and documents open the phone\'s Files app straight away; audio and video have their own picker'],
-  ['2026-10-27','All tabs','Tables are shorter on screen (about 60% of the screen) and the page keeps scrolling when a table reaches its end'],
-  ['2026-10-27','Morning Brief','Data status removed from the Brief; it stays in Upload & Targets'],
-  ['2026-10-26','Live GA','RFO and Agent GA gap (month) columns: HQ monthly target minus GA so far this month, today included (admin). The fixed 15 target columns were removed'],
-  ['2026-10-26','Live GA','New tab under Sales: upload today\'s Activation Details file any time of day for live GA by RSSP (RFO, Agent, replacement, FWA, last GA time), with an 8K picture share. It never changes the month data'],
-  ['2026-10-26','WiFi','Regular retailers left out of WiFi counts: DH Sale is now Assist only, and region and DH achievement count RSSP and Assist (fills after the next raw file upload)'],
-  ['2026-10-26','Upload & Targets','Removed the RSSP list and manual targets table, the add RSSP form and the score weights box'],
-  ['2026-10-26','All tabs','KPI cards are coloured by meaning: red for a problem, amber to watch, green when on track or nothing is wrong, blue for plain volume'],
-  ['2026-10-26','SIM Stock','Stock trend: RSSP aged column renamed RSSP SIMs over 1 year'],
-  ['2026-10-26','Developer','First time visitors land on the Developer page; later visits open on Morning Brief'],
-  ['2026-10-26','Developer','Developer now has its own button in the main menu, right after Resources'],
-  ['2026-10-26','DCM KPI','Removed the vs target column from the KPI scorecard'],
-  ['2026-10-26','Admin','ID Database tab (admin only): upload the Service ID Database each month, search across every sheet, tap a cell to copy'],
-  ['2026-10-26','Overview','eSIM and replacement counts now follow the Event Type only: Activation is a sale, Replacement is a replacement, whatever the material name says (fills after the next raw file upload)'],
-  ['2026-10-26','Agent','Removed the Performance by AON section from the Agent tab'],
-  ['2026-10-25','Morning Brief','Action list: Zero SIM stock card (which products are at zero at each RSSP) replaces the 10 Prepaid + 5 Kit card'],
-  ['2026-10-25','Bike Status','Functional bikes under 3 KM on the last working day, with chassis and a call button'],
-  ['2026-10-25','Bike Status','New tab after Bike Operation: the bike wise status table with filters, sort and find'],
-  ['2026-10-25','Bike Detail','Bike wise status: sorted by Area then DH with group rows, Excel style filters (Area, DH, Role, Supplier, Health), sort choice and a find box'],
-  ['2026-10-25','Supervisor','RSSPs by SUP: Agent GA, RFO GA and RFO active days added; Zero-GA days, 10 Prepaid & 5 Kit and Cover risk removed'],
-  ['2026-10-25','Supervisor','Removed the Team check-in by SUP, Team AON and SIM stock tables'],
-  ['2026-10-25','Supervisor','RSSPs achieved target column in Target achievement: RSSPs that reached the full monthly GA target, per SUP'],
-  ['2026-10-25','RFO · Agent','SIM Repl. column in the BP leaderboards: SIM replacements each BP did this month (fills after the next raw file upload)'],
-  ['2026-10-25','Agent','Non performing Agents table above the BP leaderboard, with Gap and an 8K picture share, admin only'],
-  ['2026-10-25','Leaderboard','Removed the Repl. and Active days columns'],
-  ['2026-10-25','Leaderboard','Gap column (GA still needed for the month target) after Achieved'],
-  ['2026-10-25','Leaderboard','Pace column replaced by Achieved % (GA MTD vs month target), in the leaderboard, the non performing table and its picture'],
-  ['2026-10-25','Leaderboard','Non performing RSSPs table (below 100% of target pace) with an 8K picture share, admin only'],
-  ['2026-10-25','SIM Stock','Removed the Area and SUP summary table'],
-  ['2026-10-25','SIM Stock','Zero stock report in the stock tracker format, only RSSPs with a product at zero, shareable as an 8K picture'],
-  ['2026-10-25','SIM Stock','Removed the Overstock card and the stock and days of cover table'],
-  ['2026-10-25','RFO','Non performing RFO table (below 80% of MTD GA target) with an 8K picture share'],
- ['2026-10-25','WiFi','DH wise FWA targets from the HQ Target Breakdown file (Unique DH sheet): target, achievement, pace and need per day in the DH and area tables (admin only)'],
- ['2026-10-24','Leaderboard','Last 7 days bars and Score replaced by day-wise GA for the last 5 days'],
- ['2026-10-24','Faulty Bike','New tab under Bikes: open complaints, faulty but running, the register and exports (8K picture; Excel opens the share menu where the phone allows)'],
- ['2026-10-24','Bike Operation','Export the faulty bikes register as text, picture or Excel'],
- ['2026-10-24','Bike Detail','Log a bike or GPS complaint right from Bike Detail, and mark it resolved there (admin)'],
- ['2026-10-24','Site','Team PIN with a 10-minute preview for visitors (twice a day per phone, numbers only); the admin sets or changes the PIN in Upload & Targets'],
- ['2026-10-24','Admin','Visitors tab: anonymous visits, unique phones, reading time per tab, peak hours, actions, most viewed RSSPs, device, network, city and page errors'],
- ['2026-10-24','Site','Fewer storage operations: uploads update only the changed part of the data, keeping the site inside the free plan limits'],
- ['2026-10-24','Attendance','RFO attendance removed everywhere; attendance now covers Agents and RSSP Supervisors only (salary). RFO of the week is picked on numbers only'],
- ['2026-10-24','Site','Code split into smaller files (page, styles, app parts) so updates are safer and the page loads from cache faster'],
- ['2026-10-24','Morning Brief','Weekly digest (admin): week vs the week before, stars, most improved, needs a push, zero GA days and late check-ins, one tap to send on WhatsApp'],
- ['2026-10-24','Site','Jump chips on long tabs, one Share button, a quiet data date for the team, clearer Leaderboard order, bigger tap targets in tables on the phone'],
- ['2026-10-24','Admin','Data status strip: which upload is fresh and which one is stale, on Upload & Targets and Morning Brief (admin only)'],
- ['2026-10-24','Site','Slimmer header on the phone: smaller title, pickers and banner; section buttons hide while scrolling down'],
- ['2026-10-24','Field force','Target, Achieved and Needs per day moved into the RFO and Agent leaderboards (admin only), one table instead of two'],
- ['2026-10-24','Field force','RFO and Agent are now separate tabs, each with its own performance, targets, AON, leaderboard and attendance sheet'],
- ['2026-10-24','RSSP Detail','Base details trimmed: Airtel DH and distance removed; Info shared date replaces joining date'],
- ['2026-10-24','RSSP Detail','RSSP base master file: codes, location with map, shop contact, rent, territory supervisor, devices and bike, with Call and WhatsApp (admin only)'],
- ['2026-10-24','RSSP Detail','Call and WhatsApp buttons beside the Agent and RFO phone numbers (admin only)'],
- ['2026-10-24','RSSP Detail','Codes and EL numbers panel, plus the Agent and RFO of the RSSP with joining date and AON; phone numbers and EL numbers are admin-only'],
- ['2026-10-24','Site','Simpler navigation: six sections (Brief, Sales, Field force, Stock, Bikes, Resources); the team lands on Morning Brief'],
- ['2026-10-24','Stars of the week','RFO and Agent stars now need good attendance: no check-in after 10:00 AM and no missed day that week'],
- ['2026-10-24','Attendance','IEMB check-in log for Agents, RFOs and RSSP Supervisors, with after-10:00 AM flags in RFO & Agent, Supervisor, RSSP Detail and Morning Brief'],
- ['2026-10-24','Morning Brief','New tab: yesterday at a glance, top and bottom RSSPs, action list, one-tap share to WhatsApp'],
- ['2026-10-24','Stars of the week','RSSP, RFO, Agent and rider of the week, picked from the data, with a ⭐ next to their names'],
- ['2026-10-24','Month report','One-tap printable month report (PDF) with KPIs, RSSP ranking, SUP scorecard and trends (admin)'],
- ['2026-10-23','Site','Bangla version: tap বাংলা at the top right; the phone remembers the choice'],
- ['2026-10-23','Site','Smooth animations: sections slide in, numbers count up, progress bars fill, cards lift on touch'],
- ['2026-10-23','Site','Cleaner header'],
- ['2026-10-23','Developer','Team photo: Elite force of Chandpur RSSP'],
- ['2026-10-23','Download','Up to 15 photos or files in one item, e.g. all the photos of an event, with swipe-through viewer and Download all'],
- ['2026-10-23','Download','Preview pictures, PDFs, Excel sheets, audio and video before downloading; pictures, documents and media can now be added'],
- ['2026-10-23','Ongoing Campaigns','Several pictures or PDFs per campaign, with swipe-through full screen view and Download all'],
- ['2026-10-23','Ongoing Campaigns','Circulars open full screen with a Download button; ended campaigns are flagged as outdated'],
- ['2026-10-23','Developer','Change log added to this tab'],
- ['2026-10-23','Ongoing Campaigns','New tab: running, upcoming and recently ended campaigns with countdown, circulars, filters and WhatsApp share'],
- ['2026-10-23','Product Price List','New tab with quarterly versions and change markers; WhatsApp text and image match the website table'],
- ['2026-10-23','Data Bank','Month-on-month achievement history per RSSP (admin)'],
- ['2026-10-23','GA rules','EL and Easyload materials excluded from GA and replacement counts'],
- ['2026-10-23','Share image','Header restyled to dark navy'],
- ['2026-10-23','Site','Robi icon and installable app on the phone home screen'],
- ['2026-10-23','Download','New tab for work apps and files up to 500 MB'],
- ['2026-10-21','Share image','Cards no longer overlap when a view has many KPIs'],
- ['2026-10-21','DCM KPI','Seven KPI scorecard: GA, FWA, Super Bike, RFO, Agent, Gift card, RSSPs on target (admin)'],
- ['2026-10-21','Bike Detail','WhatsApp button opens WhatsApp Business'],
- ['2026-10-21','Targets','HQ RSSP-wise target file used across GA, FWA, RFO and Agent views (admin)'],
- ['2026-10-21','RFO & Agent','Age on network (AON) for Agents and RFOs from joining dates'],
- ['2026-10-21','Supervisor','New tab: SUP-wise RSSP activation, replacement, FWA, SIM stock and bike running'],
- ['2026-10-21','SIM Stock','New tab: stock tracker, 10 Prepaid + 5 Single SIM Kit rule, Zero Stock, area and SUP summary, FIFO list'],
- ['2026-10-20','Bike Detail','New tab: rider-wise daily KM and supplier view'],
- ['2026-10-20','Overview','Friday off day, Thana from territory, multi-file upload, 8K share images'],
- ['2026-10-20','Overview','Month picker, as-of day, LMTD comparison, WhatsApp share, collapsible alerts'],
- ['2026-10-20','Bike Operation','New tab: Super Bike 3 KM compliance, GPS status, faulty bike register'],
- ['2026-10-20','WiFi','Region, area and DH tables; brighter colours'],
- ['2026-10-20','Overview','Busiest hours, frozen table headers, BP roles in RSSP Detail'],
- ['2026-10-19','Overview','Burn-up chart, last-updated stamp, visit counter, needs-attention alerts'],
- ['2026-10-19','RFO & Agent','New tab: BP leaderboard with roles'],
- ['2026-10-19','Developer','Developer tab and Robi branding'],
- ['2026-10-19','WiFi','New tab: FWA sales, kept out of GA'],
- ['2026-10-19','Site','Launch: RSSP dashboard, daily upload and cloud storage']];
-function viewChangelog(){var g={},ds=[];CHANGELOG.forEach(function(c){if(!g[c[0]]){g[c[0]]=[];ds.push(c[0])}g[c[0]].push(c)});
+var CHANGELOG=[];
+function viewChangelog(){if(!S.canEdit)return '';var g={},ds=[];CHANGELOG.forEach(function(c){if(!g[c[0]]){g[c[0]]=[];ds.push(c[0])}g[c[0]].push(c)});
   return '<section class="section"><div class="sechead"><h2>Change log</h2><span class="note">'+CHANGELOG.length+' updates since launch on '+dlabel(ds[ds.length-1])+' '+ds[ds.length-1].slice(0,4)+'</span></div><div class="panel clog">'+
     ds.map(function(d,i){return '<div class="clday"><div class="cldate"><b>'+dlabel(d)+'</b><span>'+d.slice(0,4)+(i===0?' · latest':'')+'</span></div><ul>'+g[d].map(function(c){return '<li><span class="clarea">'+esc(c[1])+'</span>'+esc(c[2])+'</li>'}).join('')+'</ul></div>'}).join('')+'</div></section>'}
 function viewDev(){
@@ -944,10 +1038,48 @@ function viewDev(){
    '<p class="devbrief">Mohd Imtiaz Karim leads Robi\'s direct channel across the Chandpur Region, managing a 104 member field team and 45 Robi Sales and Service Points he built from the ground up. His region serves more than 50,000 customers a year, and he was named National Best Regional Operation Manager for Q2 2025. With a BBA in Marketing from East West University and a career spanning PepsiCo, Banglalink and Robi, he now pairs field experience with data analytics, building tools like this tracker to turn daily numbers into faster decisions.</p>'+
    '<div class="devfacts"><div><b>45</b><span>RSSPs built</span></div><div><b>104</b><span>Field team</span></div><div><b>50K+</b><span>Customers a year</span></div><div><b>Q2\'25</b><span>National Best Regional Operation Manager</span></div></div>'+
    '</div></div></section>'+
-   '<section class="section"><figure class="teamfig"><button type="button" class="teamimg" id="teamImg" aria-label="View the team photo full screen"><img src="team.jpg" alt="Elite force of Chandpur RSSP: the RSSP Supervisor team with Mohd Imtiaz Karim" loading="lazy" width="1800" height="1450"></button>'+
+   '<section class="section"><figure class="teamfig"><button type="button" class="teamimg" id="teamImg" aria-label="View the team photo full screen"><img src="team.jpg" loading="lazy" decoding="async" alt="Elite force of Chandpur RSSP: the RSSP Supervisor team with Mohd Imtiaz Karim" loading="lazy" width="1800" height="1450"></button>'+
    '<figcaption><b>Elite force of Chandpur RSSP</b><span>The core RSSP Supervisor team, working directly under the supervision of Mohd Imtiaz Karim</span></figcaption></figure></section>';
 }
 
+
+/* one 4K picture and one Excel file for the Area summary and the DH wise WiFi table */
+function wifiDhSpec(){var E=S.wifiX;if(!E)return null;var Lw=E.lastD,where=S.area==='All'?'Chandpur Region':S.area+' area';
+  return {E:E,where:where,file:'wifi-area-dh-'+Lw,title:'WiFi (FWA) sales: Area and DH wise',sub:where+' · 1 '+MON[+Lw.slice(5,7)-1]+' to '+dlabel(Lw)+' '+Lw.slice(0,4)+' · '+E.dhs.length+' DHs · '+fmt(E.T)+' WiFi SIM'}}
+function wifiPct(a,b){return b?Math.round(a/b*1000)/10:null}
+function wifiGr(c,p){if(!p)return c?['New','g']:['–',''];var g=c/p-1;return [(g>=0?'▲ ':'▼ ')+Math.abs(g*100).toFixed(0)+'%',g>=0?'g':'r']}
+function wifiDhImage(){var X=wifiDhSpec();if(!X)return;var E=X.E,cal=E.cal,adm=E.DT&&S.canEdit;
+  var pt=function(p){return p==null?'':p>=1?'g':p>=.85?'a':'r'};
+  var tgC=function(ach,t){return adm?[{t:'Target',w:1,v:function(r){return t(r)?fmt(t(r)):'–'}},{t:'Ach.',w:.9,v:function(r){return t(r)?pct(ach(r)/t(r)):'–'},bold:1},
+    {t:'Pace',w:1,v:function(r){return t(r)?pct(ach(r)/(t(r)*cal.tg)):'–'},tone:function(r){return t(r)?pt(ach(r)/(t(r)*cal.tg)):''}},{t:'Need\n/ day',w:.9,v:function(r){return t(r)?fmt(Math.ceil(Math.max(0,t(r)-ach(r))/Math.max(1,cal.remaining))):'–'}}]:[]};
+  var ar=E.an.map(function(n){var A=E.areas[n];return {n:n,A:A,dim:!A.t}});
+  if(E.an.length>1)ar.push({n:'Total',tot:1,A:{t:E.T,w:[E.tot[0]],ld:E.LD,dh:E.dhs.length,z:E.dhs.filter(function(x){return !x.t}).length,tg:E.TG.fwa}});
+  var aCols=[{t:'DHs',w:.8,v:function(r){return r.A.dh}},{t:'Zero\nDHs',w:.8,v:function(r){return r.A.z},tone:function(r){return r.A.z?'r':''}},{t:'Total',w:.9,v:function(r){return fmt(r.A.t)},bold:1},{t:'RSSP',w:.9,v:function(r){return fmt(r.A.w[0])}},{t:'DH Sale',w:.9,v:function(r){return fmt(r.A.t-r.A.w[0])}},
+    {t:'RSSP\nshare',w:.9,v:function(r){return r.A.t?pct(r.A.w[0]/r.A.t):'–'}},{t:'Last\nday',w:.8,v:function(r){return fmt(r.A.ld)}},{t:'Share of\nregion',w:.9,v:function(r){return E.T?pct(r.A.t/E.T):'–'}}].concat(tgC(function(r){return r.A.t},function(r){return r.A.tg}));
+  var dr=E.dhs.map(function(x){return {x:x,dim:!x.t}}),lmT=E.dhs.reduce(function(a,x){return a+E.lm(x.name)},0);
+  dr.push({tot:1,x:{name:'Total',area:'',t:E.T,w:[E.tot[0]],ld:E.LD,tg:adm?{fwa:E.TG.fwa}:null},lmT:lmT});
+  var lmv=function(r){return r.tot?r.lmT:E.lm(r.x.name)};
+  var dCols=[{t:'Total',w:.9,v:function(r){return fmt(r.x.t)},bold:1}].concat(tgC(function(r){return r.x.t},function(r){return r.x.tg&&r.x.tg.fwa}))
+    .concat(E.LDW?[{t:'LMTD',w:.9,v:function(r){return fmt(lmv(r))}},{t:'vs\nLMTD',w:1,v:function(r){return wifiGr(r.x.t,lmv(r))[0]},tone:function(r){return wifiGr(r.x.t,lmv(r))[1]}}]:[])
+    .concat([{t:'RSSP',w:.9,v:function(r){return fmt(r.x.w[0])}},{t:'DH Sale',w:.9,v:function(r){return fmt(r.x.t-r.x.w[0])}},{t:'Last\nday',w:.8,v:function(r){return fmt(r.x.ld)}}]);
+  xpImageMulti({title:X.title,sub:X.sub,file:X.file,status:'wifiDhStatus',px:3840,
+    blocks:[{h:'Area WiFi summary',hs:'By channel, month to date',nameHead:'Area',nameW:420,rows:ar,name:{v:function(r){return r.n}},cols:aCols},
+      {h:'DH wise WiFi sales',hs:E.dhs.length+' DHs · '+E.dhs.filter(function(x){return !x.t}).length+' with zero WiFi',nameHead:'DH',nameW:520,rows:dr,name:{v:function(r){return r.x.name},s:function(r){return r.x.area}},cols:dCols}],
+    note:'RSSP and Assist retailers, month to date. Regular retailers left out. LMTD = same days last month.'+(adm?' Targets from the HQ breakdown, admin copy.':'')})}
+function wifiDhExcel(){var X=wifiDhSpec();if(!X)return;var E=X.E,cal=E.cal,adm=E.DT&&S.canEdit;
+  var tg=function(ach,t){return adm?[t||null,t?wifiPct(ach,t):null,t?wifiPct(ach,t*cal.tg):null,t?Math.ceil(Math.max(0,t-ach)/Math.max(1,cal.remaining)):null]:[]};
+  var tgH=adm?['FWA target','Achievement %','Pace %','Need per day']:[];
+  var aRows=E.an.map(function(n){var A=E.areas[n];return [n,A.dh,A.z,A.t,A.w[0],A.t-A.w[0],wifiPct(A.w[0],A.t),A.ld,wifiPct(A.t,E.T)].concat(tg(A.t,A.tg))});
+  aRows.push(['Total',E.dhs.length,E.dhs.filter(function(x){return !x.t}).length,E.T,E.tot[0],E.oth,wifiPct(E.tot[0],E.T),E.LD,E.T?100:null].concat(tg(E.T,E.TG.fwa)));
+  var days=cal.dates,lmT=0;
+  var dRows=E.dhs.map(function(x,i){var lm=E.lm(x.name);lmT+=lm;return [i+1,x.name,x.area,x.t].concat(tg(x.t,x.tg&&x.tg.fwa)).concat(adm?[x.tg?x.tg.rssp:null,x.tg?x.tg.dh:null]:[]).concat(E.LDW?[lm,lm?wifiPct(x.t-lm,lm):null]:[])
+    .concat([x.w[0],x.t-x.w[0],x.ld]).concat(days.map(function(d){var q=x.d[d]||[0,0];return q[0]+q[1]}))});
+  dRows.push(['','Total','',E.T].concat(tg(E.T,E.TG.fwa)).concat(adm?[E.TG.rssp,E.TG.dh]:[]).concat(E.LDW?[lmT,lmT?wifiPct(E.T-lmT,lmT):null]:[]).concat([E.tot[0],E.oth,E.LD])
+    .concat(days.map(function(d){return E.dhs.reduce(function(a,x){var q=x.d[d]||[0,0];return a+q[0]+q[1]},0)})));
+  var dH=['#','DH','Area','Total WiFi MTD'].concat(tgH).concat(adm?['RSSP target','DH target']:[]).concat(E.LDW?['LMTD','vs LMTD %']:[]).concat(['RSSP','DH Sale','Last day ('+dlabel(E.lastD)+')']).concat(days.map(function(d){return dlabel(d)}));
+  xpExcel({title:X.title,file:X.file,status:'wifiDhStatus',sheets:[
+    {name:'Area summary',head:['Area','DHs','Zero WiFi DHs','Total WiFi MTD','RSSP','DH Sale','RSSP share %','Last day ('+dlabel(E.lastD)+')','Share of region %'].concat(tgH),rows:aRows,widths:[14,6,13,14,9,9,12,14,15,11,13,9,12]},
+    {name:'DH wise',head:dH,rows:dRows,widths:[5,30,12,14].concat(tgH.map(function(){return 12})).concat(adm?[12,10]:[]).concat(E.LDW?[8,11]:[]).concat([8,9,14]).concat(days.map(function(){return 7}))}]})}
 /* ---------- Live GA (Sales, last tab): today's GA by RSSP from a same-day Activation Details file ---------- */
 var LIVE_SUP_ORDER=function(a,b){return (a.area||'').localeCompare(b.area||'')||(a.sup||'').localeCompare(b.sup||'')};
 function liveTime(t){if(!t)return '–';var p=t.split(':'),h=+p[0],m=p[1]||'00';return (h%12||12)+':'+m+' '+(h<12?'AM':'PM')}
@@ -1045,11 +1177,24 @@ function dataStatus(){
 }
 function viewSetup(rows,f,cal){
   if(!S.canEdit)return '<div class="panel empty"><h2>Only editors can upload</h2></div>';
-  var DS=dataStatus(),h='<section class="section"><div class="sechead"><h2>Data status</h2><span class="note">'+(DS.late?DS.late+' file'+(DS.late>1?'s need':' needs')+' a fresh upload':'Everything is up to date')+'</span></div>'+DS.html+'</section><section class="section"><div class="sechead"><h2>Morning upload</h2><span class="note">Pick one or several files together: Activation Details (.xlsx), Bike mapping (bike-status .csv), Monthly Distance Report (.csv), SIM Stock Details (.xlsx, best from a laptop), DH All Staff report (.xlsx), IEMB Attendance Report (.xlsx), HQ RSSP-wise target file (.xlsx, month read from the file name). Each file type is detected automatically.</span></div>'+
+  var DS=dataStatus(),h='<section class="section"><div class="sechead"><h2>Data status</h2><span class="note">'+(DS.late?DS.late+' file'+(DS.late>1?'s need':' needs')+' a fresh upload':'Everything is up to date')+'</span></div>'+DS.html+'</section><section class="section"><div class="sechead"><h2>Morning upload</h2><span class="note">Pick one or several files together: Activation Details (.xlsx), WMS summary report (.xls), Bike mapping (bike-status .csv), Monthly Distance Report (.csv), SIM Stock Details (.xlsx, best from a laptop), DH All Staff report (.xlsx), IEMB Attendance Report (.xlsx), HQ RSSP-wise target file (.xlsx, month read from the file name). Each file type is detected automatically.</span></div>'+
    '<label class="drop" id="drop" for="file"><b>Drop the files here</b><span class="note">or tap to choose them. On the phone, long-press to select 2 or 3 files at once. Files are read on this device; only summaries are saved.</span><span class="btn" aria-hidden="true">Choose file</span></label><input type="file" id="file" multiple accept=".csv,.xlsx,.xls,.xlsb,.txt,text/csv,text/plain,text/comma-separated-values,text/x-csv,application/csv,application/x-csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream" hidden><div class="status" id="upStatus" role="status"></div></section>';
   /* the RSSP list, manual targets, add-RSSP form and score weights were removed; HQ target files stay listed here */
   (function(){var T=S.master.targets||{},ks=Object.keys(T).sort().reverse();if(ks.length)h+='<section class="section"><div class="panel"><p class="note"><b>HQ target files loaded:</b> '+ks.map(function(k){return esc(mlabel(k))+' ('+[T[k].rssp?Object.keys(T[k].rssp).length+' RSSPs':'',T[k].dh&&T[k].dh.rows?Object.keys(T[k].dh.rows).length+' DHs FWA':''].filter(Boolean).join(' · ')+')'}).join(', ')+'. Only you see targets.</p></div></section>'})();
+  /* closed RSSPs: left out of every report */
+  (function(){var all=allCodesRaw().map(function(c){var m=(S.master.rssps||{})[c]||{},d=S.docs[c]||{};return {c:c,n:m.name||d.name||c,a:normArea(m.area||d.area),x:isClosedRssp(c)}}).sort(function(a,b){return a.n.localeCompare(b.n)});
+    var cl=all.filter(function(x){return x.x}),op=all.filter(function(x){return !x.x});
+    h+='<section class="section"><div class="sechead"><h2>Closed RSSPs</h2><span class="note">Left out of every report, table, target and export</span></div><div class="panel">'+
+      (cl.length?'<div class="achips" style="margin-bottom:10px">'+cl.map(function(x){return '<span class="achip">'+esc(x.n)+' <span>'+esc(x.c)+'</span> <button class="linkbtn" data-reopen="'+esc(x.c)+'">Reopen</button></span>'}).join('')+'</div>':'<p class="note">No closed RSSPs.</p>')+
+      '<div class="addrow" style="flex-wrap:wrap"><select id="closeSel" aria-label="RSSP to close"><option value="">Pick an RSSP to close…</option>'+op.map(function(x){return '<option value="'+esc(x.c)+'">'+esc(x.n)+' · '+esc(x.a)+'</option>'}).join('')+'</select><button class="btn" id="closeBtn" type="button">Mark closed</button></div><p class="status" id="closeSt"></p></div></section>'})();
   return h+gateAdminSection();
+}
+function setRsspClosed(code,closed){
+  if(S.masterRedacted){setStatus('closeSt','Loading your private data first… try again in a moment.','');loadData();return}
+  var rs=Object.assign({},S.master.rssps||{}),I=infoFor(code),cur=rs[code]||{name:I.name,area:I.area,territory:I.territory,gaTarget:0,repTarget:0,wifiTarget:0};
+  rs[code]=Object.assign({},cur,{closed:!!closed});var m=Object.assign({},S.master,{rssps:rs,updatedAt:new Date().toISOString()});delete m.redacted;
+  setStatus('closeSt','Saving…');
+  apiSave({kind:'master',data:m}).then(loadData).then(function(){setStatus('closeSt',(closed?'Closed: ':'Reopened: ')+(rs[code].name||code)+'. Every report updates on the next refresh.','ok')}).catch(function(e){setStatus('closeSt','Could not save: '+((e&&e.message)||e),'err')});
 }
 
 /* ================= Phase 2: Bike Operation ================= */
@@ -1139,7 +1284,7 @@ function bikeRows(){
     else if(comp>=.7)health={k:'warn',t:'Fair',o:4};
     else health={k:'poor',t:'Poor',o:3};
     var uk=thanaKey(I.user),thana=I.thana||DH_THANA[String(I.dhCode||'')]||thDH[String(I.dhCode||'')]||thByName[(I.rssp||'').toLowerCase()]||thBP[uk]||thDSR[uk]||'';
-    return {id:id,phone:I.phone||'',sup:bikeSupplier(id),thana:thana,user:I.user||'Unassigned',assigned:I.assigned,desig:I.desig||'',area:I.area,sub:I.sub,dh:dh,rssp:I.rssp,
+    return {id:id,phone:bikePhone(I.phone,I.user),sup:bikeSupplier(id),thana:thana,user:I.user||'Unassigned',assigned:I.assigned,desig:I.desig||'',area:I.area,sub:I.sub,dh:dh,rssp:I.rssp,
       loc:I.thana||I.rssp||B.data.names[id]||'',km:km,st:st,elig:elig,ok:ok,zero:zero,low:low,total:tot,avg:run?tot/run:0,comp:comp,lastKm:lk,lastSt:st[last],zs:zs,
       started:fm>0?dates[fm]:null,faults:fl,open:open,health:health,trackers:(B.data.trackers||{})[id]||[]};
   });
@@ -1194,14 +1339,16 @@ function viewBike(){
   '</div></section>';
   var by=function(a,b){return (a.comp==null?2:a.comp)-(b.comp==null?2:b.comp)||a.user.localeCompare(b.user)};
   var al=[
-    {sev:'crit',title:'New zero KM on '+lastD,why:'Moved on the previous working day, but not on '+lastD,list:rows.filter(function(r){return r.lastSt==='zero'&&r.zs===1}).sort(by),val:function(r){return r.dh}},
-    {sev:'warn',title:'Below 3 KM on '+lastD,why:'Moved, but less than the mandatory 3 KM',list:rows.filter(function(r){return r.lastSt==='low'}).sort(by),val:function(r){return kmFmt(r.lastKm)+' KM'}},
+    {page:0,sev:'crit',title:'New zero KM on '+lastD,why:'Moved on the previous working day, but not on '+lastD,list:rows.filter(function(r){return r.lastSt==='zero'&&r.zs===1}).sort(by),val:function(r){return r.dh}},
+    {page:0,sev:'warn',title:'Below 3 KM on '+lastD,why:'Moved, but less than the mandatory 3 KM',list:rows.filter(function(r){return r.lastSt==='low'}).sort(by),val:function(r){return kmFmt(r.lastKm)+' KM'}},
     {sev:'crit',title:'Continuing zero KM · check GPS or bike',why:'Zero KM for 2 or more working days in a row, or no GPS data, and not reported faulty',list:rows.filter(function(r){return r.health.k==='crit'}).sort(function(a,b){return b.zs-a.zs}),val:function(r){return r.km?r.zs+' days in a row':'no GPS data'}},
     {sev:'warn',title:'Low compliance MTD',why:'Under 70% of days at ≥3 KM this month',list:rows.filter(function(r){return r.health.k==='poor'}).sort(by),val:function(r){return pct(r.comp)},wa:function(r){return r.ok+' of '+r.elig+' days ≥3 KM'}}
   ];
-  var nflag=al.reduce(function(a,g){return a+g.list.length},0);
+  /* New zero KM and Below 3 KM stay in the WhatsApp text and picture but are hidden on the page (23 Nov 2026): the Functional bikes under 3 KM table below lists the same bikes */
+  var alP=al.filter(function(g){return g.page!==0}),nflag=alP.reduce(function(a,g){return a+g.list.length},0);
   h+='<section class="section"><div class="sechead"><h2>Needs attention</h2><span class="note">'+nflag+' flag'+(nflag===1?'':'s')+'</span></div><div class="agroups">'+
-    al.map(function(g){return alertCard(g,g.list.map(function(r){var v=g.val(r);return '<button class="achip" data-bike="'+esc(r.id)+'">'+esc(r.user)+(v?' <span>'+esc(v)+'</span>':'')+'</button>'}).join(''))}).join('')+'</div></section>';
+    alP.map(function(g){return alertCard(g,g.list.map(function(r){var v=g.val(r);return '<button class="achip" data-bike="'+esc(r.id)+'">'+esc(r.user)+(v?' <span>'+esc(v)+'</span>':'')+'</button>'}).join(''))}).join('')+'</div></section>';
+  h+=bkMissSection(rows,dates,L,lastD);
   (function(){var t=['*Bike Operation Update · '+(S.area==='All'?'Chandpur Region':S.area+' area')+'*','Data: '+dlabel(dates[0])+' to '+lastD+' '+dates[L].slice(0,4),'',
     '*Ran ≥3 KM on '+lastD+':* '+c.ok+'/'+elig+(elig?' ('+pct(c.ok/elig)+')':''),'*Below 3 KM:* '+(c.low+c.zero)+' (zero KM '+c.zero+')','*Compliance MTD:* '+(E?pct(O/E):'–')+' · *Avg KM/bike/day:* '+(R?(K/R).toFixed(1):'–'),'*Faulty bikes open:* '+openF.length];
     (function(){var g={};rows.forEach(function(r){var x=g[r.sup]||(g[r.sup]={n:0,E:0,O:0,f:0});x.n++;x.E+=r.elig;x.O+=r.ok;if(r.open.length)x.f++});t.push('*By supplier:* '+Object.keys(g).sort().map(function(k){var x=g[k];return k+' '+(x.E?pct(x.O/x.E):'–')+' ('+x.n+' bikes'+(x.f?', '+x.f+' faulty':'')+')'}).join(' · '),'')})();
@@ -1322,9 +1469,14 @@ function viewBikeStatus(){
     list.map(function(r,i){return grpRow(r,i)+'<tr id="bk-'+esc(r.id)+'" data-q="'+esc([r.user,r.id,r.dh,r.loc,r.sub,r.sup,r.desig,r.thana,r.trackers.join(' '),r.health.t].join(' ').toLowerCase())+'"'+(r.id===S.bikeSel?' class="selrow"':'')+'><td class="name bkname"><button class="linkbtn bkopen" data-bikesel="'+esc(r.id)+'">'+esc(r.user)+'</button>'+starTag('rider',r.id)+'<small>'+desigPill(r.desig)+esc(r.dh)+'</small><small class="vrn"><span class="sup '+r.sup.toLowerCase()+'">'+r.sup+'</span> '+esc(r.loc?r.loc+' · ':'')+esc(r.id.slice(-6))+(r.trackers.length>1?' · 2 trackers':'')+(r.phone?' · <a class="linkbtn sm" href="tel:'+esc(r.phone.replace(/[^+\d]/g,''))+'">📞 Call</a>':'')+(adm?' · <button class="linkbtn sm" data-report="'+esc(r.id)+'">Report fault</button>':'')+'</small></td><td class="l"><span class="hpill '+r.health.k+'">'+r.health.t+'</span>'+(r.open.length&&r.open[0].sr?'<small>SR '+esc(r.open[0].sr)+'</small>':'')+(r.started?'<small>On road from '+dlabel(r.started)+'</small>':'')+'</td><td><b>'+kmFmt(r.lastKm)+'</b></td><td>'+(r.elig?r.avg.toFixed(1):'–')+'</td><td>'+pct(r.comp)+'</td><td>'+r.zero+'</td>'+
       r.st.map(function(s,i){return '<td class="hc '+s+'" title="'+dlabel(dates[i])+': '+(r.km?kmFmt(r.km[i])+' KM':'no data')+'">'+(s==='pre'||s==='nodata'?'':s==='off'?(r.km&&r.km[i]?kmFmt(r.km[i]):'Off'):s==='fault'&&!(r.km&&r.km[i])?'F':kmFmt(r.km[i]))+'</td>'}).join('')+'</tr>'}).join('')+
     '</tbody></table></div></section>';
+  return h;
+}
+function bkMissSection(rows,dates,L,lastD){var h='',ar=function(r){return r.area||r.sub||'–'};
   /* functional bikes (not reported faulty) that missed 3 KM on the last working day */
   var miss=rows.filter(function(r){return !r.open.length&&(r.lastSt==='low'||r.lastSt==='zero'||r.lastSt==='nodata')}).sort(function(a,b){return ar(a).localeCompare(ar(b))||(a.dh||'').localeCompare(b.dh||'')||(a.lastKm||0)-(b.lastKm||0)||a.user.localeCompare(b.user)});
-  h+='<section class="section"><div class="sechead"><h2>Functional bikes under 3 KM on '+lastD+'</h2><span class="note">'+miss.length+' of '+rows.filter(function(r){return !r.open.length&&r.lastSt!=='pre'}).length+' running bikes · not reported faulty</span></div>'+
+  var runN=rows.filter(function(r){return !r.open.length&&r.lastSt!=='pre'}).length;
+  S.bkMiss={rows:miss,day:dates[L],lastD:lastD,run:runN,ar:ar};
+  h+='<section class="section"><div class="sechead"><h2>Functional bikes under 3 KM on '+lastD+'</h2><span class="note">'+miss.length+' of '+runN+' running bikes · not reported faulty</span>'+(miss.length?xpButtons('bkMiss'):'')+'</div><p class="status" id="bkMissStatus"></p>'+
     (miss.length?'<div class="tablebox"><table class="compact lb"><thead><tr><th>#</th><th class="name l">User</th><th class="l">Chassis</th><th class="l">Area · DH</th><th>KM on '+lastD+'</th><th>Avg KM</th><th>Compliance</th><th>Zero days</th><th>Call</th></tr></thead><tbody>'+
       miss.map(function(r,i){return '<tr><td class="rank">'+(i+1)+'</td><td class="name"><button class="linkbtn" data-bikesel="'+esc(r.id)+'">'+esc(r.user)+'</button><small>'+desigPill(r.desig)+'<span class="sup '+r.sup.toLowerCase()+'">'+r.sup+'</span></small></td><td class="l"><b>'+esc(r.id)+'</b></td><td class="l">'+esc(ar(r))+'<small style="display:block;color:var(--muted)">'+esc(r.dh||'–')+'</small></td><td><span class="gac '+(r.lastSt==='low'?'a':'r')+'">'+(r.lastSt==='nodata'?'No data':kmFmt(r.lastKm))+'</span></td><td>'+(r.elig?r.avg.toFixed(1):'–')+'</td><td>'+pct(r.comp)+'</td><td>'+(r.zero?'<span class="gac r">'+r.zero+'</span>':'0')+'</td><td>'+(r.phone?'<a class="linkbtn sm" href="tel:'+esc(r.phone.replace(/[^+\d]/g,''))+'">📞 Call</a>':'–')+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">Yellow = under 3 KM, red = zero or no GPS data. Bikes with an open complaint are left out. Tap a name for the full bike detail.</p>':
       '<div class="panel"><p class="note">Every functional bike ran 3 KM or more on '+lastD+'.</p></div>')+'</section>';
@@ -1340,7 +1492,7 @@ function bikeDetail(r,dates,all,rows){
   var stLbl={off:['off','Off day'],ok:['good','≥3 KM'],low:['warn','Under 3 KM'],zero:['crit','Zero KM'],fault:['fault','Faulty'],pre:['pre','Not started'],nodata:['crit','No GPS data']};
   var h='<section class="section" id="bikeDetail"><div class="sechead"><h2>Bike detail</h2><span class="note">Pick a bike, or tap a name in the table below</span></div>'+
     '<label class="pick wide"><span>Bike</span><select id="selBike">'+opts+'</select></label>'+
-    '<div class="facts" style="margin-top:10px"><span>User <b>'+esc(r.user)+'</b></span><span>Role <b>'+esc(r.desig||'–')+'</b></span><span>DH <b>'+esc(r.dh)+'</b></span><span>Area <b>'+esc(r.sub||r.area)+'</b></span>'+(r.loc?'<span>Location <b>'+esc(r.loc)+'</b></span>':'')+(r.thana?'<span>Thana <b>'+esc(r.thana)+'</b></span>':'')+(r.phone?'<span class="callrow"><a class="callbtn" href="tel:'+esc(r.phone.replace(/[^+\d]/g,''))+'">📞 Call '+esc(r.phone)+'</a><a class="callbtn wa" href="'+esc(waChatUrl(r.phone))+'"'+(/Android/i.test(navigator.userAgent)?'':' target="_blank" rel="noopener"')+'>WhatsApp</a></span>':'')+'<span>Supplier <span class="sup '+r.sup.toLowerCase()+'">'+r.sup+'</span></span><span>Chassis <b>'+esc(r.id)+'</b></span><span>GPS tracker <b>'+esc(r.trackers.join(', ')||'–')+'</b></span>'+(r.started?'<span>On road from <b>'+dlabel(r.started)+'</b></span>':'')+'<span>Health <span class="hpill '+r.health.k+'">'+r.health.t+'</span></span></div>'+bikeQuickFault(r)+'</section>';
+    '<div class="facts" style="margin-top:10px"><span>User <b>'+esc(r.user)+'</b></span><span>Role <b>'+esc(r.desig||'–')+'</b></span><span>DH <b>'+esc(r.dh)+'</b></span>'+(dhCodeOf(r.dh)?'<span>DH code <b>'+esc(dhCodeOf(r.dh))+'</b></span>':'')+(dhRobiOf(r.dh)?'<span>Robi DH code <b>'+esc(dhRobiOf(r.dh))+'</b></span>':'')+'<span>Area <b>'+esc(r.sub||r.area)+'</b></span>'+(r.loc?'<span>Location <b>'+esc(r.loc)+'</b></span>':'')+(r.thana?'<span>Thana <b>'+esc(r.thana)+'</b></span>':'')+(r.phone?'<span class="callrow"><a class="callbtn" href="tel:'+esc(r.phone.replace(/[^+\d]/g,''))+'">📞 Call '+esc(r.phone)+'</a><a class="callbtn wa" href="'+esc(waChatUrl(r.phone))+'"'+(/Android/i.test(navigator.userAgent)?'':' target="_blank" rel="noopener"')+'>WhatsApp</a></span>':'')+'<span>Supplier <span class="sup '+r.sup.toLowerCase()+'">'+r.sup+'</span></span><span>Chassis <b>'+esc(r.id)+'</b></span><span>GPS tracker <b>'+esc(r.trackers.join(', ')||'–')+'</b></span>'+(r.started?'<span>On road from <b>'+dlabel(r.started)+'</b></span>':'')+'<span>Health <span class="hpill '+r.health.k+'">'+r.health.t+'</span></span></div>'+bikeQuickFault(r)+'</section>';
   h+='<section class="section"><div class="kpis">'+
     kpi('KM this month',r.km?fmt(r.km.reduce(function(x,v){return x+v},0)):'–',r.km?r.elig+' day'+(r.elig===1?'':'s')+' count for the 3 KM rule':'No GPS data for this bike')+
     kpi('Avg KM a day',r.elig?r.avg.toFixed(1):'–',dhE?'DH average '+(dhK/dhE).toFixed(1):'')+
@@ -1369,9 +1521,9 @@ function faultRegister(all){
   var who=function(id){var r=byId[id]||mapB[id]||{};return {u:r.user||bikeCleanUser(r.user)||id,dh:r.dh||''}};
   list.sort(function(a,b){return (a.status==='Resolved')-(b.status==='Resolved')||a.raised.localeCompare(b.raised)});
   var vis=list.filter(function(f){var r=byId[f.bike];return S.area==='All'||!r||r.area===S.area});
-  S.faultExport=vis.map(function(f){var r=byId[f.bike]||{},m=mapB[f.bike]||{},w=who(f.bike),end=f.resolved||today;return {user:w.u,dh:w.dh||r.dh||'',area:r.sub||r.area||'',role:r.desig||m.desig||'',bike:f.bike,sup:r.sup||'',type:f.type==='GPS'?'GPS':'Bike',issue:f.issue||'',raised:f.raised,sr:f.sr||'',status:f.status==='Resolved'?'Resolved':'Open',resolved:f.resolved||'',days:daysBetween(f.raised,end)}});
-  var h='<section class="section" id="faultReg"><div class="sechead"><h2>Faulty bikes register</h2><span class="note">'+vis.filter(function(f){return f.status!=='Resolved'}).length+' open · '+vis.filter(function(f){return f.status==='Resolved'}).length+' resolved</span>'+
-    (vis.length?'<details class="sharemenu fexp"><summary class="imgbtn">⤓ Export ▾</summary><div class="sharepop"><button class="imgbtn" type="button" data-fexp="text">📝 As text (WhatsApp or copy)</button><button class="imgbtn" type="button" data-fexp="img">🖼️ As picture</button><button class="imgbtn" type="button" data-fexp="xlsx">📊 As Excel file</button></div></details>':'')+'</div>';
+  S.faultExportAll=vis.map(function(f){var r=byId[f.bike]||{},m=mapB[f.bike]||{},w=who(f.bike),end=f.resolved||today;return {user:w.u,dh:w.dh||r.dh||'',area:r.sub||r.area||'',role:r.desig||m.desig||'',bike:f.bike,sup:r.sup||'',type:f.type==='GPS'?'GPS':'Bike',issue:f.issue||'',raised:f.raised,sr:f.sr||'',status:f.status==='Resolved'?'Resolved':'Open',resolved:f.resolved||'',days:daysBetween(f.raised,end)}});
+  var h='<section class="section" id="faultReg"><div class="sechead"><h2>Faulty bikes</h2><span class="note">'+vis.filter(function(f){return f.status!=='Resolved'}).length+' open · '+vis.filter(function(f){return f.status==='Resolved'}).length+' resolved</span>'+
+    (vis.some(function(f){return f.status!=='Resolved'})?'<details class="sharemenu fexp" data-fset="Open"><summary class="imgbtn">⤓ Export ▾</summary><div class="sharepop"><button class="imgbtn" type="button" data-fexp="text">📝 As text (WhatsApp or copy)</button><button class="imgbtn" type="button" data-fexp="img">🖼️ As picture</button><button class="imgbtn" type="button" data-fexp="xlsx">📊 As Excel file</button></div></details>':'')+'</div>';
   if(adm){
     var E=S.faultEdit?list.filter(function(f){return f.id===S.faultEdit})[0]:null;if(!E)S.faultEdit=null;
     var hol=bikeHolidays().slice().sort();
@@ -1387,10 +1539,19 @@ function faultRegister(all){
       '<button class="btn" id="fAdd">'+(E?'Save changes':'Add to register')+'</button>'+(E?'<button class="btn ghost" id="fCancel">Cancel</button>':'')+'</div><div class="status" id="fStatus" role="status"></div></div>';
   }
   if(!vis.length)return h+'<div class="panel note">No faulty bikes reported'+(adm?' yet. Use the form above when a bike or its GPS fails.':'.')+'</div></section>';
-  h+='<div class="tablebox"><table><thead><tr><th class="name l">Bike user</th><th class="l">Type</th><th class="l">Issue</th><th class="l">Raised</th><th class="l">SR number</th><th>Days open</th><th class="l">Status</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+
-    vis.map(function(f){var w=who(f.bike),end=f.resolved||today,dOpen=daysBetween(f.raised,end);
-      return '<tr class="'+(f.status==='Resolved'?'zero':'')+'"><td class="name"><b>'+esc(w.u)+'</b><small>'+esc(w.dh)+'</small><small class="vrn">'+esc(f.bike)+'</small></td><td class="l"><span class="hpill '+(f.type==='GPS'?'fault':'poor')+'">'+(f.type==='GPS'?'GPS':'Bike')+'</span></td><td class="l">'+esc(f.issue||'–')+'</td><td class="l">'+dlabel(f.raised)+'</td><td class="l"><b>'+esc(f.sr||'–')+'</b></td><td>'+(f.status==='Resolved'?dOpen:'<span class="pill '+(dOpen>7?'crit':dOpen>3?'warn':'none')+'">'+dOpen+'</span>')+'</td><td class="l">'+(f.status==='Resolved'?'Resolved '+dlabel(f.resolved):'<b style="color:var(--crit)">Open</b>')+'</td>'+
-      (adm?'<td class="l factions">'+(f.status!=='Resolved'?'<span class="resgrp"><input type="date" class="fresd" id="rd-'+esc(f.id)+'" value="'+today+'" min="'+f.raised+'" max="'+today+'" aria-label="Resolved on"><button class="btn ghost sm" data-fres="'+esc(f.id)+'">Resolved</button></span> ':'')+'<button class="btn ghost sm" data-fedit="'+esc(f.id)+'">Edit</button> <button class="btn ghost sm" data-fdel="'+esc(f.id)+'">Delete</button></td>':'')+'</tr>'}).join('')+'</tbody></table></div></section>';
+  var openL=vis.filter(function(f){return f.status!=='Resolved'}),resL=vis.filter(function(f){return f.status==='Resolved'}).sort(function(x,y){return String(y.resolved||'').localeCompare(String(x.resolved||''))});
+  var userCell=function(f){var w=who(f.bike);return '<td class="name"><b>'+esc(w.u)+'</b><small>'+esc(w.dh)+'</small><small class="vrn">'+esc(f.bike)+'</small></td>'};
+  var typeCell=function(f){return '<td class="l"><span class="hpill '+(f.type==='GPS'?'fault':'poor')+'">'+(f.type==='GPS'?'GPS':'Bike')+'</span></td>'};
+  /* live faulty bikes: open complaints only */
+  h+=openL.length?'<div class="tablebox"><table><thead><tr><th class="name l">Bike user</th><th class="l">Type</th><th class="l">Issue</th><th class="l">Raised</th><th class="l">SR number</th><th>Days open</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+
+    openL.map(function(f){var dOpen=daysBetween(f.raised,today);
+      return '<tr>'+userCell(f)+typeCell(f)+'<td class="l">'+esc(f.issue||'–')+'</td><td class="l">'+dlabel(f.raised)+'</td><td class="l"><b>'+esc(f.sr||'–')+'</b></td><td><span class="pill '+(dOpen>7?'crit':dOpen>3?'warn':'none')+'">'+dOpen+'</span></td>'+
+      (adm?'<td class="l factions"><span class="resgrp"><input type="date" class="fresd" id="rd-'+esc(f.id)+'" value="'+today+'" min="'+f.raised+'" max="'+today+'" aria-label="Resolved on"><button class="btn ghost sm" data-fres="'+esc(f.id)+'">Resolved</button></span> <button class="btn ghost sm" data-fedit="'+esc(f.id)+'">Edit</button> <button class="btn ghost sm" data-fdel="'+esc(f.id)+'">Delete</button></td>':'')+'</tr>'}).join('')+'</tbody></table></div>':'<div class="panel note">No faulty bike right now. Every reported bike is resolved.</div>';
+  h+='</section>';
+  /* resolved complaints, latest first */
+  if(resL.length)h+='<section class="section"><div class="sechead"><h2>Resolved faulty bikes</h2><span class="note">'+resL.length+' resolved · latest first</span>'+'<details class="sharemenu fexp" data-fset="Resolved"><summary class="imgbtn">⤓ Export ▾</summary><div class="sharepop"><button class="imgbtn" type="button" data-fexp="text">📝 As text (WhatsApp or copy)</button><button class="imgbtn" type="button" data-fexp="img">🖼️ As picture</button><button class="imgbtn" type="button" data-fexp="xlsx">📊 As Excel file</button></div></details>'+'</div><div class="tablebox short"><table><thead><tr><th class="name l">Bike user</th><th class="l">Type</th><th class="l">Issue</th><th class="l">Raised</th><th class="l">Resolved</th><th>Days taken</th><th class="l">SR number</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+
+    resL.map(function(f){return '<tr>'+userCell(f)+typeCell(f)+'<td class="l">'+esc(f.issue||'–')+'</td><td class="l">'+dlabel(f.raised)+'</td><td class="l"><b>'+(f.resolved?dlabel(f.resolved):'–')+'</b></td><td>'+daysBetween(f.raised,f.resolved||today)+'</td><td class="l">'+esc(f.sr||'–')+'</td>'+
+      (adm?'<td class="l factions"><button class="btn ghost sm" data-fedit="'+esc(f.id)+'">Edit</button> <button class="btn ghost sm" data-fdel="'+esc(f.id)+'">Delete</button></td>':'')+'</tr>'}).join('')+'</tbody></table></div></section>';
   return h;
 }
 function saveHolidays(h,msg){
@@ -1418,18 +1579,25 @@ function bikeQuickFault(r){
     '<div class="qrow"><button class="btn" type="button" id="qSave" data-bike="'+esc(r.id)+'">Save complaint</button><button class="btn ghost" type="button" id="qCancel">Cancel</button></div><div class="status" id="qStatus" role="status"></div></div>';
 }
 /* Faulty bikes register: export as text, picture or Excel (what is on screen, area filter applied) */
-function faultExportText(){var L=S.faultExport||[],op=L.filter(function(x){return x.status==='Open'}).sort(function(a,b){return b.days-a.days}),rs=L.filter(function(x){return x.status==='Resolved'}),d=dhakaToday();
-  var t=['*Faulty bikes register · '+dlabel(d)+' '+d.slice(0,4)+'*',(S.area==='All'?'Chandpur Region':S.area)+' · '+op.length+' open · '+rs.length+' resolved',''];
-  if(op.length){t.push('*Open*');op.forEach(function(x,i){t.push((i+1)+'. '+x.user+(x.dh?' ('+x.dh+')':'')+'\n    Chassis '+x.bike+'\n    '+x.type+' · since '+dlabel(x.raised)+', '+x.days+' day'+(x.days===1?'':'s')+(x.sr?' · SR '+x.sr:' · no SR yet')+(x.issue?'\n    '+x.issue:''))})}
-  if(rs.length){t.push('','*Resolved*');rs.slice(-10).forEach(function(x,i){t.push((i+1)+'. '+x.user+(x.dh?' ('+x.dh+')':'')+' · Chassis '+x.bike+' · '+x.type+' · '+dlabel(x.raised)+' to '+dlabel(x.resolved)+' ('+x.days+' days)'+(x.sr?' · SR '+x.sr:''))})}
-  t.push('','Dashboard: '+location.origin);return t.join('\n')}
+/* WhatsApp text: one short block per bike, blank line between blocks; "1)" instead of "1." so WhatsApp does not turn it into an indented list */
+function faultExportText(){var L=S.faultExport||[],op=L.filter(function(x){return x.status==='Open'}).sort(function(a,b){return b.days-a.days}),rs=L.filter(function(x){return x.status==='Resolved'}).sort(function(a,b){return String(b.resolved||'').localeCompare(String(a.resolved||''))}),d=dhakaToday();
+  var where=S.area==='All'?'Chandpur Region':S.area,dd=function(n){return n+' day'+(n===1?'':'s')},isRes=!op.length&&rs.length;
+  var g=op.filter(function(x){return x.type==='GPS'}).length,old=op.filter(function(x){return x.days>7}).length;
+  var t=['*'+(isRes?'✅ ':'🏍️ ')+(S.faultExpTitle||'Faulty bikes')+'*','📅 '+dlabel(d)+' '+d.slice(0,4)+' · '+where];
+  if(op.length)t.push('🔴 *'+op.length+' open* · Bike '+(op.length-g)+' · GPS '+g+(old?' · '+old+' over 7 days':''));
+  if(rs.length)t.push('🟢 *'+rs.length+' resolved*');
+  t.push('━━━━━━━━━━━━');
+  var ft=function(x){return x.type==='GPS'?'GPS Faulty':'Bike Faulty'};
+  op.forEach(function(x,i){t.push('*'+(i+1)+') '+x.user+'*','*DH:* '+(x.dh||'–'),'*Issue Type:* '+ft(x)+' · *'+dd(x.days)+'* (since '+dlabel(x.raised)+')','*Chassis:* '+x.bike,'*SR No.:* '+(x.sr||'No SR yet')+(x.issue?'\n*Details:* '+x.issue:''),'')});
+  rs.forEach(function(x,i){t.push('*'+(i+1)+') '+x.user+'*','*DH:* '+(x.dh||'–'),'*Issue Type:* '+ft(x)+' · resolved '+dlabel(x.resolved)+' · took *'+dd(x.days)+'*','*Chassis:* '+x.bike,'*SR No.:* '+(x.sr||'No SR')+(x.issue?'\n*Details:* '+x.issue:''),'')});
+  while(t.length&&!t[t.length-1])t.pop();return t.join('\n')}
 function faultExportImage(){
   var L=(S.faultExport||[]).slice().sort(function(a,b){return (a.status==='Resolved')-(b.status==='Resolved')||b.days-a.days}).slice(0,40),d=dhakaToday();
   var W=1600,P=60,RH=150,top=260,H=top+110+L.length*RH+120,K=7680/W,c=document.createElement('canvas');c.width=Math.round(W*K);c.height=Math.round(H*K);var x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';var F="'Barlow Condensed','Segoe UI',Arial,sans-serif",B="'Source Sans 3','Segoe UI',Arial,sans-serif";
   x.fillStyle='#F4F7FA';x.fillRect(0,0,W,H);var g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#E4002B');g.addColorStop(.55,'#F0447A');g.addColorStop(1,'#FFA62B');x.fillStyle=g;x.fillRect(0,0,W,14);
   var lg=document.querySelector('img.logo');if(lg&&lg.complete&&lg.naturalWidth){var lh=110,lw=lh*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,W-P-lw,48,lw,lh)}
   var op=L.filter(function(r){return r.status==='Open'}).length;
-  x.fillStyle='#141C24';x.font='800 64px '+F;x.fillText('Faulty bikes register',P,110);x.fillStyle='#5A6570';x.font='500 32px '+B;x.fillText((S.area==='All'?'Chandpur Region':S.area)+' · '+dlabel(d)+' '+d.slice(0,4)+' · '+op+' open · '+(L.length-op)+' resolved',P,160);
+  x.fillStyle='#141C24';x.font='800 64px '+F;x.fillText(S.faultExpTitle||'Faulty bikes register',P,110);x.fillStyle='#5A6570';x.font='500 32px '+B;x.fillText((S.area==='All'?'Chandpur Region':S.area)+' · '+dlabel(d)+' '+d.slice(0,4)+' · '+op+' open · '+(L.length-op)+' resolved',P,160);
   var cols=[['Bike user',P+20],['Type',P+600],['Raised',P+760],['SR number',P+950],['Days',P+1180],['Status',P+1310]];
   x.fillStyle='#FFFFFF';x.strokeStyle='#DCE3EA';x.lineWidth=2;x.beginPath();if(x.roundRect)x.roundRect(P,top-50,W-2*P,110+L.length*RH,24);else x.rect(P,top-50,W-2*P,110+L.length*RH);x.fill();x.stroke();
   x.fillStyle='#5A6570';x.font='700 26px '+B;cols.forEach(function(cl){x.fillText(cl[0].toUpperCase(),cl[1],top)});x.fillStyle='#E3E8EE';x.fillRect(P,top+22,W-2*P,3);
@@ -1442,8 +1610,8 @@ function faultExportImage(){
     x.fillStyle=r.status==='Open'&&r.days>7?'#B42318':'#141C24';x.font='800 34px '+B;x.fillText(String(r.days),cols[4][1],y+6);
     pill(r.status==='Open'?'Open':'Resolved '+dlabel(r.resolved),cols[5][1],r.status==='Open'?'#FDE2E0':'#D7F7E8',r.status==='Open'?'#B42318':'#0E7A52')});
   x.fillStyle='#8A949E';x.font='500 26px '+B;x.fillText('RSSP Business Tracker · '+location.host,P,H-50);
-  c.toBlob(function(b){var name='faulty-bikes-'+d+'.png',file=new File([b],name,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:'Faulty bikes register'}).catch(function(){});
+  c.toBlob(function(b){var name=(S.faultExpFile||'faulty-bikes-')+d+'.png',file=new File([b],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:(S.faultExpTitle||'Faulty bikes register')}).catch(function(){});
     else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}},'image/png');
 }
 function faultExportXlsx(){var L=S.faultExport||[],d=dhakaToday();
@@ -1452,10 +1620,10 @@ function faultExportXlsx(){var L=S.faultExport||[],d=dhakaToday();
   var build=function(X){var rows=[['Bike user','Chassis number','Role','DH','Area','Supplier','Type','Issue','Raised on','SR number','Status','Resolved on','Days open']].concat(L.map(function(r){return [r.user,r.bike,r.role,r.dh,r.area,r.sup,r.type,r.issue,r.raised,r.sr,r.status,r.resolved,r.days]}));
     var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=[22,22,10,24,14,10,8,36,12,14,10,12,10].map(function(w){return {wch:w}});
     var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Faulty bikes');
-    var name='faulty-bikes-'+d,xf=new File([X.write(wb,{bookType:'xlsx',type:'array'})],name+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    var name=(S.faultExpFile||'faulty-bikes-')+d,xf=new File([X.write(wb,{bookType:'xlsx',type:'array'})],name+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     var cf=new File(['﻿'+X.utils.sheet_to_csv(ws)],name+'.csv',{type:'text/csv'}),can=function(f){try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
     var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(xf);a.download=xf.name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);setStatus('fStatus','Excel file downloaded. Find it in your Downloads to open or share it.','ok')};
-    var share=function(file,msg){navigator.share({files:[file],title:'Faulty bikes register'}).then(function(){setStatus('fStatus',msg,'ok')}).catch(function(e){if(e&&e.name==='AbortError'){setStatus('fStatus','Sharing cancelled.','');return}down()})};
+    var share=function(file,msg){navigator.share({files:[file],title:(S.faultExpTitle||'Faulty bikes register')}).then(function(){setStatus('fStatus',msg,'ok')}).catch(function(e){if(e&&e.name==='AbortError'){setStatus('fStatus','Sharing cancelled.','');return}down()})};
     if(can(xf))share(xf,'Excel file shared.');else if(can(cf))share(cf,'Shared as a spreadsheet file (CSV), which opens in Excel and Google Sheets.');else down()};
   if(window.XLSX){try{build(window.XLSX)}catch(e){setStatus('fStatus','Could not make the Excel file: '+(e&&e.message||e),'err')}return}
   setStatus('fStatus','Preparing the Excel file…');
@@ -1476,7 +1644,7 @@ function bindQuickFault(){
 function bindBike(){
   bindQuickFault();
   if(main.querySelector('[data-fexp]')&&!window.XLSX)loadXLSX().catch(function(){});
-  [].forEach.call(main.querySelectorAll('[data-fexp]'),function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-fexp'),dm=b.closest('details');if(dm)dm.removeAttribute('open');
+  [].forEach.call(main.querySelectorAll('[data-fexp]'),function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-fexp'),dm=b.closest('details');if(dm)dm.removeAttribute('open');var set=dm&&dm.getAttribute('data-fset')||'Open';S.faultExport=(S.faultExportAll||[]).filter(function(x){return x.status===set});S.faultExpTitle=set==='Open'?'Faulty bikes':'Resolved faulty bikes';S.faultExpFile=set==='Open'?'faulty-bikes-':'resolved-faulty-bikes-';
     if(k==='img')faultExportImage();else if(k==='xlsx')faultExportXlsx();
     else{var t=faultExportText();if(navigator.share&&/Android|iPhone|iPad/i.test(navigator.userAgent)){navigator.share({text:t}).catch(function(){})}
       else{try{navigator.clipboard.writeText(t).then(function(){setStatus('fStatus','Copied. Paste it into WhatsApp or anywhere.','ok')})}catch(e){}}}})});
@@ -1521,8 +1689,8 @@ function bindBike(){
 function handleBikeCsv(file,text){
   var rows=parseCSV(text),head=(rows[0]||[]).join(',');
   if(/bike_identifier/i.test(head)){
-    var map=parseBikeMap(rows),n=Object.keys(map.bikes).length;setStatus('upStatus','Saving '+n+' bikes…');
-    return apiSave({kind:'bikemap',data:map}).then(loadData).then(function(){return 'Bike mapping saved: '+n+' active bikes. Open Bike Operation to see them.'});
+    var map=parseBikeMap(rows),n=Object.keys(map.bikes).length,sci=Object.keys(map.bikes).filter(function(k){return /e\+?\d+$/i.test(String(map.bikes[k].phone||''))}).length;setStatus('upStatus','Saving '+n+' bikes…');
+    return apiSave({kind:'bikemap',data:map}).then(loadData).then(function(){return 'Bike mapping saved: '+n+' active bikes. Open Bike Operation to see them.'+(sci?' Note: '+sci+' phone numbers in this file were cut short by Excel (like 8.80161E+12). The tracker finds the full number from the staff list or Activation file by name where it can; to fix them all, upload the file as downloaded, without opening and saving it in Excel.':'')});
   }
   if(/\bVRN\b/.test(head)){
     var ms=parseBikeDistance(rows),chain=Promise.resolve();
@@ -1541,7 +1709,7 @@ function stkGroup(p){p=String(p||'');return /replacement/i.test(p)?'rep':/e_?sim
 /* Same columns as the RSSP stock tracker sheet. Prepaid SIM = prepaid SIMKit only; postpaid kits sit in Postpaid */
 var STK_CATS=[['kit','Single SIM Kit'],['pre','Prepaid SIM'],['mnp','MNP Prepaid'],['hlr','MNP HLR'],['post','Postpaid']];
 var STK_LVL={kit:10,pre:10,mnp:5,hlr:5,post:5},STK_NORM={pre:10,kit:5};
-var STK_FIFO='2023-01-01';
+var STK_FIFO='2026-01-01';/* old stock: DH lifted on or before 31 Dec 2025 */
 var RSSP_ALIAS={};
 var DH_SUP={"DH9101":"Arif Hossain","DH9102":"Tanvir Ahmed","DH9103":"Tanvir Ahmed","DH9104":"Nusrat Jahan","DH9105":"Sabbir Rahman","DH9106":"Mehedi Hasan","DH9107":"Mehedi Hasan"};
 function stkCat(p){p=String(p||'');return /^replacementsim$/i.test(p)?'kit':/^simkit$/i.test(p)?'pre':/^mnp_?replacement$/i.test(p)?'hlr':/^mnp$/i.test(p)?'mnp':'oth'}
@@ -1555,7 +1723,7 @@ function stockAggregate(rows,fileName){
   ['Status','Product Type','Distributor Name','Retailer RDMS Code'].forEach(function(n){if(ix(n)<0)throw new Error('The stock file is missing the column '+n+'.')});
   var I={sn:ix('Product SL No'),od:ix('Dist OD Rcv Date'),st:ix('Status'),pt:ix('Product Type'),ch:ix('Charging Type'),br:ix('Brand'),ar:ix('Area Name'),te:ix('Territory Name'),dn:ix('Distributor Name'),dc:ix('Distributor RDMS Code'),rn:ix('Retailer Name'),rc:ix('Retailer RDMS Code'),dl:ix('Distributor Lifting Date'),sl:ix('DSR Lifting Date'),rl:ix('Retailer Lifting Date')};
   var snap=dhakaToday(),known={};Object.keys(S.docs||{}).forEach(function(c){known[c]=1});Object.keys((S.master&&S.master.rssps)||{}).forEach(function(c){known[c]=1});
-  var O={v:4,date:snap,fileName:fileName||'',uploadedAt:new Date().toISOString(),total:0,st:{D:0,S:0,R:0},dh:{},rssp:{},fifo:[]};
+  var O={v:4,date:snap,fileName:fileName||'',uploadedAt:new Date().toISOString(),total:0,st:{D:0,S:0,R:0},dh:{},rssp:{},fifo:[],fifoCut:STK_FIFO};
   var v=function(r,k){return I[k]<0?'':r[I[k]]},str=function(x){return x==null?'':String(x).trim()};
   for(var i=1;i<rows.length;i++){var r=rows[i];if(!r)continue;var stt=str(v(r,'st'));if(!stt)continue;
     var h=/distributor/i.test(stt)?'D':/dsr/i.test(stt)?'S':'R';O.total++;O.st[h]++;
@@ -1613,20 +1781,17 @@ function viewStock(){
   var h=waButton()+'<section class="section"><div class="kpis">'+
     kpi('RSSP stock',fmt(rT),'New '+fmt(rN)+' · Replacement '+fmt(rR)+(rE?' · eSIM '+fmt(rE):''))+
     kpi('Below 10 Prepaid &amp; 5 Kit',bad.length+' of '+RS.length,'RSSPs short on Robi or Cirkle')+
-    kpi('Stock-out risk',fmt(low.length)+' RSSPs','Under '+STK_LOW+' days of cover')+
-    kpi('RSSP SIMs aged over 1 year',fmt(rA),rT?pct(rA/rT)+' of RSSP stock':'')+
     kpi('Zero stock',zL.length+' of '+RS.length,zTop?'Most common gap: '+zTop[0]+' ('+zTop[1]+' RSSPs)':'No RSSP has a zero item')+
   '</div></section>';
   var al=[
-    {sev:'crit',title:'RSSP stock-out risk',why:'Under '+STK_LOW+' days of cover at the last 7 days’ sales rate',list:low.sort(function(a,b){return Math.min(a.nc==null?99:a.nc,a.rc==null?99:a.rc)-Math.min(b.nc==null?99:b.nc,b.rc==null?99:b.rc)}),val:function(x){return 'New '+cv(x.nc)+' d · Repl '+cv(x.rc)+' d'}},
-    {sev:'crit',title:'Below 10 Prepaid & 5 Single SIM Kit',why:'Each brand needs at least '+STK_NORM.pre+' Prepaid SIMs and '+STK_NORM.kit+' Single SIM Kits',list:bad.sort(function(a,b){return b.fail.length-a.fail.length}),val:function(x){return x.fail.join(' · ')}},
-    {sev:'info',title:'Top 10 RSSPs holding SIMs over 1 year',why:agedL.length+' of '+RS.length+' RSSPs hold some SIMs over 1 year (counted from the day the RSSP received them)',list:agedL.sort(function(a,b){return b.aged-a.aged}).slice(0,10),val:function(x){return fmt(x.aged)+' aged · oldest '+Math.round(x.oldest/365*10)/10+' yr'}}];
-  /* FIFO: SIMs lifted by the DH before 2023, sitting at live RSSPs, oldest first */
+    {sev:'crit',title:'Below 10 Prepaid & 5 Single SIM Kit',why:'Each brand needs at least '+STK_NORM.pre+' Prepaid SIMs and '+STK_NORM.kit+' Single SIM Kits',list:bad.sort(function(a,b){return b.fail.length-a.fail.length}),val:function(x){return x.fail.join(' · ')}}
+    /* RSSP stock-out risk and Top 10 RSSPs holding SIMs over 1 year removed from Needs attention (23 Nov 2026) */];
+  /* FIFO: SIMs lifted by the DH on or before 31 Dec 2025, sitting at live RSSPs, oldest first */
   var FL=null;if(K.fifo){var rsBy={};RS.forEach(function(x){rsBy[x.code]=x;if(K.rssp[x.code])rsBy['n:'+nk(K.rssp[x.code].name)]=x});
-    FL=K.fifo.map(function(f){var x=rsBy[f[1]]||(K.rssp[f[1]]&&rsBy['n:'+nk(K.rssp[f[1]].name)]);if(!x)return null;var c=stkCat(f[2]),lb={kit:'Single SIM Kit',pre:'Prepaid SIM',mnp:'MNP Prepaid',hlr:'MNP HLR'}[c]||String(f[2]).replace(/_/g,' ');
-      return {sn:f[0],x:x,prod:lb,br:f[3]==='R'?'Robi':f[3]==='C'?'Cirkle':'',dl:f[4],rl:f[5],age:daysBetween(f[4],K.date)}}).filter(Boolean).sort(function(a,b){return a.dl<b.dl?-1:a.dl>b.dl?1:a.sn<b.sn?-1:1});
+    FL=K.fifo.filter(function(f){return f[4]<STK_FIFO}).map(function(f){var x=rsBy[f[1]]||(K.rssp[f[1]]&&rsBy['n:'+nk(K.rssp[f[1]].name)]);if(!x)return null;var c=stkCat(f[2]),lb={kit:'Single SIM Kit',pre:'Prepaid SIM',mnp:'MNP Prepaid',hlr:'MNP HLR'}[c]||String(f[2]).replace(/_/g,' ');
+      return {sn:f[0],x:x,cat:c==='oth'&&/recycl/i.test(lb)?'rec':c,prod:lb,br:f[3]==='R'?'Robi':f[3]==='C'?'Cirkle':'',dl:f[4],rl:f[5],age:daysBetween(f[4],K.date)}}).filter(Boolean).sort(function(a,b){return a.dl<b.dl?-1:a.dl>b.dl?1:a.sn<b.sn?-1:1});
     S._fifoCsv=[['#','SIM serial','RSSP','SUP','DH','Brand','Product','DH lifting date','RSSP received','Age (years)']].concat(FL.map(function(f,i){return [i+1,'="'+f.sn+'"',f.x.name,f.x.sup,f.x.dh,f.br,f.prod,f.dl,f.rl,(f.age/365).toFixed(1)]}));
-    al.push({sev:'info',title:'Sell first (FIFO): SIMs lifted before 2023',why:FL.length+' SIMs at '+Object.keys(FL.reduce(function(a,f){a[f.x.code]=1;return a},{})).length+' RSSPs. Serial list at the bottom of this tab',list:(function(){var m={};FL.forEach(function(f){var q=m[f.x.code]||(m[f.x.code]={code:f.x.code,name:f.x.name,n:0,old:f.dl});q.n++});return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.n-a.n})})(),val:function(q){return q.n+' SIMs · oldest '+q.old.slice(0,4)}});}
+    /* the Sell first (FIFO) card was removed from Needs attention (23 Nov 2026): the FIFO list and Old stock tables below have it */}
   var nf=al.reduce(function(a,g){return a+g.list.length},0);
   h+='<section class="section"><div class="sechead"><h2>Needs attention</h2><span class="note">'+nf+' flag'+(nf===1?'':'s')+'</span></div><div class="agroups">'+
     al.map(function(g){return alertCard(g,g.list.map(function(x){var vv=g.val(x);return byCode[x.code]?'<button class="achip" data-open="'+esc(x.code)+'">'+esc(x.name)+' <span>'+esc(vv)+'</span></button>':'<span class="achip">'+esc(x.name)+' <span>'+esc(vv)+'</span></span>'}).join(''))}).join('')+'</div></section>';
@@ -1639,13 +1804,10 @@ function viewStock(){
       STK_CATS.map(function(c){return cell(x.pc[c[0]].r,c[0])}).join('')+STK_CATS.slice(0,ac).map(function(c){return cell(x.pc[c[0]].a,c[0])}).join('')+
       '<td class="l">'+(x.zero.length?'<span class="gac r">Zero Stock</span> <span class="zl">'+esc(x.zero.join(', '))+'</span>':'<span class="gac g">No zero</span>')+'</td></tr>'}).join('')+
     '<tr class="tot"><td class="name"><b>Total</b></td><td><b>'+TR.filter(function(x){return x.ok}).length+' / '+TR.length+'</b></td>'+STK_CATS.map(function(c){return '<td><b>'+fmt(TR.reduce(function(a,x){return a+x.pc[c[0]].r},0))+'</b></td>'}).join('')+STK_CATS.slice(0,ac).map(function(c){return '<td><b>'+fmt(TR.reduce(function(a,x){return a+x.pc[c[0]].a},0))+'</b></td>'}).join('')+'<td></td></tr></tbody></table></div>'};
-  /* Zero stock report: the tracker table with only the RSSPs that have a product at zero */
-  var ZR=RS.filter(function(x){return x.zero.length}).sort(trkSort);
-  S.zeroExport={rows:ZR,date:K.date,sd:sd,total:RS.length};
-  h+='<section class="section"><div class="sechead"><h2>Zero stock report</h2><span class="note">'+ZR.length+' of '+RS.length+' RSSPs have a product at zero</span>'+(ZR.length?'<button class="imgbtn" type="button" id="zeroShare"><span aria-hidden="true">🖼️</span> Share as picture</button>':'')+'</div>'+
-    (ZR.length?trkTable(ZR)+'<p class="status" id="zeroStatus"></p>':'<div class="panel"><p class="note">No RSSP has any product at zero.</p></div>')+'</section>';
+  /* the separate Zero stock report table was removed (23 Nov 2026): the tracker's Zero stock filter shows the same list, with picture and Excel */
   var TR=RS.filter(function(x){return F==='all'||(F==='bad'&&!x.ok)||(F==='zero'&&x.zero.length)}).sort(trkSort);
-  h+='<section class="section"><div class="sechead"><h2>RSSP stock tracker</h2><div class="seg" role="group" aria-label="Filter">'+[['all','All '+RS.length],['bad','Not available '+bad.length],['zero','Zero stock '+RS.filter(function(x){return x.zero.length}).length]].map(function(x){return '<button data-stkf="'+x[0]+'" aria-pressed="'+(F===x[0])+'">'+x[1]+'</button>'}).join('')+'</div></div>'+
+  S.trkExport={rows:TR,date:K.date,f:F,sd:sd,total:RS.length};
+  h+='<section class="section"><div class="sechead"><h2>RSSP stock tracker</h2><div class="seg" role="group" aria-label="Filter">'+[['all','All '+RS.length],['bad','Not available '+bad.length],['zero','Zero stock '+RS.filter(function(x){return x.zero.length}).length]].map(function(x){return '<button data-stkf="'+x[0]+'" aria-pressed="'+(F===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'+(TR.length?'<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="imgbtn" type="button" id="trkShare"><span aria-hidden="true">🖼️</span> Share as picture</button><button class="imgbtn" type="button" id="trkXls"><span aria-hidden="true">📊</span> Excel</button></span>':'')+'</div><p class="status" id="trkStatus"></p>'+
     '<p class="note" style="margin:0 0 6px">'+RS.length+' live RSSPs. Available = at least '+STK_NORM.pre+' Prepaid SIMs and '+STK_NORM.kit+' Single SIM Kits in both Robi and Cirkle. Yellow is below '+STK_LVL.pre+' for Kit and Prepaid, below '+STK_LVL.mnp+' for MNP and Postpaid; red is zero.</p>'+
     trkTable(TR)+'</section>';
   /* RSSP stock age */
@@ -1655,9 +1817,10 @@ function viewStock(){
   var cols=STK_CATS.concat([['oth','Other']]),ct={};cols.forEach(function(c){ct[c[0]]=0});
   var DR=DH.map(function(x){cols.forEach(function(c){ct[c[0]]+=bv(x.pc[c[0]])});x.bt=stkSum(x.pc,bk);return x}).sort(function(a,b){return b.bt-a.bt});
   var gt=DR.reduce(function(a,x){return a+x.bt},0);
-  h+='<section class="section"><div class="sechead"><h2>DH wise stock by product</h2><div class="seg" role="group" aria-label="Brand">'+['All','Robi','Cirkle'].map(function(b){return '<button data-stkb="'+b+'" aria-pressed="'+(B===b)+'">'+b+'</button>'}).join('')+'</div></div>'+
-    '<p class="note" style="margin:0 0 6px">Stock at the distributor and its DSRs'+(bk?', '+B+' only':', Robi and Cirkle together')+'. Other is recycled, counter-attack and eSIM.</p><div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">DH</th>'+cols.map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'<th>Total</th></tr></thead><tbody>'+
-    DR.map(function(x){return '<tr><td class="name"><b>'+esc(x.name)+'</b><small>'+esc([x.terr,x.sup].filter(Boolean).join(' · '))+'</small></td>'+cols.map(function(c){var n=bv(x.pc[c[0]]);return '<td>'+(n?fmt(n):'<span class="gac r">0</span>')+'</td>'}).join('')+'<td><b>'+fmt(x.bt)+'</b></td></tr>'}).join('')+
+  S.dhStkX={rows:DR,cols:cols,bk:bk,B:B,date:K.date,sd:sd};tfReg('dhStk',S.dhStkX,'rows');var uq=function(f){var o={};DR.forEach(function(x){if(f(x))o[f(x)]=1});return Object.keys(o).sort()};
+  h+='<section class="section"><div class="sechead"><h2>DH wise stock by product</h2>'+(DR.length?xpButtons('dhStk'):'')+'<div class="seg" role="group" aria-label="Brand">'+['All','Robi','Cirkle'].map(function(b){return '<button data-stkb="'+b+'" aria-pressed="'+(B===b)+'">'+b+'</button>'}).join('')+'</div></div><p class="status" id="dhStkStatus"></p>'+
+    '<p class="note" style="margin:0 0 6px">Stock at the distributor and its DSRs'+(bk?', '+B+' only':', Robi and Cirkle together')+'. Other is recycled, counter-attack and eSIM.</p>'+(DR.length?tfBar('dhStk',[['zany','Zero in any product']].concat(cols.map(function(c){return ['z_'+c[0],'Zero '+c[1]]})).concat(uq(function(x){return x.sup}).map(function(k){return ['sup_'+tfKey(k),'SUP: '+k]})).concat(uq(function(x){return x.area}).map(function(k){return ['ar_'+tfKey(k),'Area: '+k]})),'Search DH, territory or SUP'):'')+'<div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">DH</th>'+cols.map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'<th>Total</th></tr></thead><tbody id="tf_dhStk">'+
+    DR.map(function(x,i){var zk=cols.filter(function(c){return !bv(x.pc[c[0]])}).map(function(c){return 'z_'+c[0]});return '<tr data-i="'+i+'"'+tfK(zk.concat([zk.length&&'zany',x.sup&&'sup_'+tfKey(x.sup),x.area&&'ar_'+tfKey(x.area),x.code&&String(x.code)]))+'><td class="name"><b>'+esc(x.name)+'</b><small>'+esc([x.terr,x.sup].filter(Boolean).join(' · '))+'</small></td>'+cols.map(function(c){var n=bv(x.pc[c[0]]);return '<td>'+(n?fmt(n):'<span class="gac r">0</span>')+'</td>'}).join('')+'<td><b>'+fmt(x.bt)+'</b></td></tr>'}).join('')+
     '<tr class="tot"><td class="name"><b>Total</b></td>'+cols.map(function(c){return '<td><b>'+fmt(ct[c[0]])+'</b></td>'}).join('')+'<td><b>'+fmt(gt)+'</b></td></tr></tbody></table></div></section>';
   /* trend */
   var hd=S.stock.history||{},hk=Object.keys(hd).sort().slice(-7);
@@ -1665,30 +1828,46 @@ function viewStock(){
     hk.slice().reverse().map(function(d){var x=hd[d];return '<tr><td class="l"><b>'+dlabel(d)+'</b></td><td>'+fmt(x.rsspNew)+'</td><td>'+fmt(x.rsspRep)+'</td><td>'+(x.rsspAged==null?'–':fmt(x.rsspAged))+'</td><td>'+fmt((x.D||0)+(x.S||0))+'</td></tr>'}).join('')+'</tbody></table></div></section>';
   /* share */
   (function(){var where=S.area==='All'?'Chandpur Region':S.area+' area',t=['*RSSP SIM Stock Update · '+where+'*','Stock as of '+sd,'',
-      '*RSSP stock:* '+fmt(rT)+' (new '+fmt(rN)+' · replacement '+fmt(rR)+')','*10 Prepaid & 5 Kit available:* '+(RS.length-bad.length)+' of '+RS.length+' RSSPs','*Aged over 1 year:* '+fmt(rA),'*Zero stock:* '+zL.length+' of '+RS.length+' RSSPs'+(zTop?' (most common: '+zTop[0]+')':''),''];
+      '*RSSP stock:* '+fmt(rT)+' (new '+fmt(rN)+' · replacement '+fmt(rR)+')','*10 Prepaid & 5 Kit available:* '+(RS.length-bad.length)+' of '+RS.length+' RSSPs','*Zero stock:* '+zL.length+' of '+RS.length+' RSSPs'+(zTop?' (most common: '+zTop[0]+')':''),''];
     al.forEach(function(g){if(g.list.length){t.push('⚠️ *'+g.title+' ('+g.list.length+'):*');g.list.forEach(function(x,i){t.push((i+1)+'. '+x.name+' · '+g.val(x))});t.push('')}});
     t.push('Dashboard: '+location.origin);S.waText=t.join('\n');
     S.imgSpec={file:'rssp-sim-stock-'+K.date,title:'RSSP SIM Stock',sub:where+' · stock as of '+sd+' · cover from last 7 days’ sales',
-      kpis:[{l:'RSSP stock',v:fmt(rT),s:'New '+fmt(rN)+' · Repl '+fmt(rR)},{l:'10 Prepaid & 5 Kit',v:(RS.length-bad.length)+' of '+RS.length,s:bad.length+' RSSPs not available'},{l:'Stock-out risk',v:low.length+' RSSPs',s:'Under '+STK_LOW+' days of cover'},{l:'RSSP aged over 1 year',v:fmt(rA),s:rT?pct(rA/rT)+' of RSSP stock':''},{l:'Zero stock',v:zL.length+' of '+RS.length,s:zTop?'Most common: '+zTop[0]:'No zero items'}],
+      kpis:[{l:'RSSP stock',v:fmt(rT),s:'New '+fmt(rN)+' · Repl '+fmt(rR)},{l:'10 Prepaid & 5 Kit',v:(RS.length-bad.length)+' of '+RS.length,s:bad.length+' RSSPs not available'},{l:'Zero stock',v:zL.length+' of '+RS.length,s:zTop?'Most common: '+zTop[0]:'No zero items'}],
       sections:al.map(function(g){return {t:g.title,sev:g.sev,items:g.list.map(function(x){return x.name+'  ·  '+g.val(x)})}})};})();
   chartJobs.push(function(){var el=$('stkAge');if(!el)return;var A=[0,0,0,0,0];RS.forEach(function(x){x.ab.forEach(function(v,i){A[i]+=v})});
     barChart(el,STK_BK.map(function(lb,i){return {label:lb.replace(' days','d').replace('Over 1 year','>1 yr'),segs:[{v:A[i],cls:i===4?'gred':'stk-d'}],tip:'<b>'+lb+'</b><br>'+fmt(A[i])+' SIMs at RSSPs'}}),{labels:true,h:220,aria:'RSSP SIM stock by age'})});
-  if(!FL)h+='<section class="section"><div class="sechead"><h2>FIFO list: SIMs lifted before 2023</h2></div><div class="panel"><p class="note">Upload today’s SIM Stock Details file once more to build the serial list.</p></div></section>';
-  else h+='<section class="section"><div class="sechead"><h2>FIFO list: SIMs lifted before 2023</h2><button class="btn" id="fifoCsv" style="padding:6px 12px">Download list</button></div><p class="note" style="margin:0 0 6px">'+FL.length+' SIMs at live RSSPs that the DH lifted before 1 Jan 2023. Sell these first, oldest at the top.</p><div class="tablebox short"><table class="compact lb"><thead><tr><th>#</th><th class="name l">SIM serial</th><th class="l">RSSP</th><th>Brand</th><th class="l">Product</th><th>DH lifted</th><th>Age</th><th>RSSP received</th></tr></thead><tbody>'+
-    (FL.length?FL.map(function(f,i){return '<tr><td>'+(i+1)+'</td><td class="name"><b style="font-variant-numeric:tabular-nums">'+esc(f.sn)+'</b></td><td class="l">'+(byCode[f.x.code]?'<button class="linkbtn" data-open="'+esc(f.x.code)+'">'+esc(f.x.name)+'</button>':esc(f.x.name))+'<small style="display:block;color:var(--muted)">'+esc(f.x.sup||f.x.dh)+'</small></td><td>'+(f.br==='Robi'?'<span class="gac r">Robi</span>':'<span class="gac a">'+esc(f.br)+'</span>')+'</td><td class="l">'+esc(f.prod)+'</td><td>'+dlabel(f.dl)+' '+f.dl.slice(0,4)+'</td><td><span class="gac r">'+(f.age/365).toFixed(1)+' yr</span></td><td>'+(f.rl?dlabel(f.rl)+' '+f.rl.slice(0,4):'–')+'</td></tr>'}).join(''):'<tr><td colspan="8" class="note">No SIMs lifted before 2023 at live RSSPs.</td></tr>')+'</tbody></table></div></section>';
+  if(!FL)h+='<section class="section"><div class="sechead"><h2>FIFO list: SIMs lifted till 31 Dec 2025</h2></div><div class="panel"><p class="note">Upload today’s SIM Stock Details file once more to build the serial list.</p></div></section>';
+  else{
+    S.fifoX={rows:FL,date:K.date,sd:sd};
+    if(K.fifoCut!==STK_FIFO)h+='<section class="section"><div class="panel" style="border-left:4px solid #F0A020"><p class="note" style="margin:0"><b>Upload the SIM Stock Details file once more.</b> The stock saved now ('+esc(sd)+') was read with the old rule (an earlier cut-off date), so the two tables below miss the 2023 SIMs.</p>'+(S.canEdit?'<button class="btn" data-goto="setup" style="margin-top:8px">Upload the stock file</button>':'')+'</div></section>';
+    h+='<section class="section"><div class="sechead"><h2>FIFO list: SIMs lifted till 31 Dec 2025</h2>'+(FL.length?xpButtons('fifo'):'')+'</div><p class="status" id="fifoStatus"></p><p class="note" style="margin:0 0 6px">'+FL.length+' SIMs at live RSSPs that the DH lifted on or before 31 Dec 2025. Sell these first, oldest at the top.</p><div class="tablebox short"><table class="compact lb"><thead><tr><th>#</th><th class="name l">SIM serial</th><th class="l">RSSP</th><th>Brand</th><th class="l">Product</th><th>DH lifted</th><th>Age</th><th>RSSP received</th></tr></thead><tbody>'+
+    (FL.length?FL.map(function(f,i){return '<tr><td>'+(i+1)+'</td><td class="name"><b style="font-variant-numeric:tabular-nums">'+esc(f.sn)+'</b></td><td class="l">'+(byCode[f.x.code]?'<button class="linkbtn" data-open="'+esc(f.x.code)+'">'+esc(f.x.name)+'</button>':esc(f.x.name))+'<small style="display:block;color:var(--muted)">'+esc(f.x.sup||f.x.dh)+'</small></td><td>'+(f.br==='Robi'?'<span class="gac r">Robi</span>':'<span class="gac a">'+esc(f.br)+'</span>')+'</td><td class="l">'+esc(f.prod)+'</td><td>'+dlabel(f.dl)+' '+f.dl.slice(0,4)+'</td><td><span class="gac r">'+(f.age/365).toFixed(1)+' yr</span></td><td>'+(f.rl?dlabel(f.rl)+' '+f.rl.slice(0,4):'–')+'</td></tr>'}).join(''):'<tr><td colspan="8" class="note">No SIMs lifted till 31 Dec 2025 at live RSSPs.</td></tr>')+'</tbody></table></div></section>';
+    /* the same SIMs counted per RSSP and SIM category */
+    var OC=[['kit','Single SIM Kit'],['pre','Prepaid SIM'],['mnp','MNP Prepaid'],['hlr','MNP HLR'],['rec','Recycled SIM'],['oth','Other']],om={};
+    FL.forEach(function(f){var q=om[f.x.code]||(om[f.x.code]={x:f.x,c:{kit:0,pre:0,mnp:0,hlr:0,rec:0,oth:0},r:0,a:0,n:0,old:f.dl});q.c[OC.some(function(k){return k[0]===f.cat})?f.cat:'oth']++;if(f.br==='Robi')q.r++;else q.a++;q.n++;if(f.dl<q.old)q.old=f.dl});
+    var OR=Object.keys(om).map(function(k){return om[k]}).sort(function(p2,q2){return q2.n-p2.n||p2.x.name.localeCompare(q2.x.name)});
+    var OCs=OC.filter(function(k){return (k[0]!=='oth'&&k[0]!=='rec')||OR.some(function(q){return q.c[k[0]]})});
+    S.oldStkX={rows:OR,cats:OCs,date:K.date,sd:sd,total:FL.length};
+    var tot=function(f){return OR.reduce(function(a2,q){return a2+f(q)},0)},cn=function(v){return v?'<b>'+fmt(v)+'</b>':'<span class="note">0</span>'};
+    h+='<section class="section"><div class="sechead"><h2>Old stock by RSSP and SIM category</h2><span class="note">SIMs lifted on or before 31 Dec 2025 · '+OR.length+' RSSPs · '+fmt(FL.length)+' SIMs</span>'+(OR.length?xpButtons('oldStk'):'')+'</div><p class="status" id="oldStkStatus"></p>'+
+      (OR.length?'<div class="tablebox short"><table class="compact lb"><thead><tr><th>#</th><th class="name l">RSSP</th>'+OCs.map(function(k){return '<th>'+k[1]+'</th>'}).join('')+'<th>Robi</th><th>Cirkle</th><th>Total</th><th>Oldest lifted</th></tr></thead><tbody>'+
+        OR.map(function(q,i){return '<tr><td class="rank">'+(i+1)+'</td><td class="name">'+(byCode[q.x.code]?'<button class="linkbtn" data-open="'+esc(q.x.code)+'">'+esc(q.x.name)+'</button>':'<b>'+esc(q.x.name)+'</b>')+'<small>'+esc([q.x.sup,q.x.dh].filter(Boolean).join(' · '))+'</small></td>'+OCs.map(function(k){return '<td>'+cn(q.c[k[0]])+'</td>'}).join('')+'<td>'+fmt(q.r)+'</td><td>'+fmt(q.a)+'</td><td><span class="gac r">'+fmt(q.n)+'</span></td><td>'+dlabel(q.old)+' '+q.old.slice(0,4)+'</td></tr>'}).join('')+
+        '<tr class="tot"><td></td><td class="name"><b>Total</b></td>'+OCs.map(function(k){return '<td><b>'+fmt(tot(function(q){return q.c[k[0]]}))+'</b></td>'}).join('')+'<td><b>'+fmt(tot(function(q){return q.r}))+'</b></td><td><b>'+fmt(tot(function(q){return q.a}))+'</b></td><td><b>'+fmt(FL.length)+'</b></td><td></td></tr></tbody></table></div><p class="note">Counted from the FIFO list above: SIMs at live RSSPs that the DH lifted on or before 31 Dec 2025. Highest count first.</p>':'<div class="panel"><p class="note">No old stock at live RSSPs.</p></div>')+'</section>';
+  }
   return h;
 }
 
-function zeroExportImage(){
-  var E=S.zeroExport;if(!E||!E.rows.length)return;var R=E.rows,items=[];
-  R.forEach(function(x,i){var A=x.area||'Unassigned';if(!i||(R[i-1].area||'Unassigned')!==A){var G=R.filter(function(y){return (y.area||'Unassigned')===A});items.push({sub:A+' area · '+G.length+' RSSPs · '+G.filter(function(y){return y.ok}).length+' available · '+G.length+' zero stock'})}items.push({x:x})});
+function zeroExportImage(which){
+  var TK=which==='trk',E=TK?S.trkExport:S.zeroExport,ST=TK?'trkStatus':'zeroStatus';if(!E||!E.rows.length)return;var R=E.rows,items=[];
+  var TT=TK?(E.f==='zero'?'Zero stock report':E.f==='bad'?'RSSP stock tracker · Not available':'RSSP stock tracker'):'Zero stock report',FN=TK?(E.f==='zero'?'zero-stock-':'rssp-stock-tracker-'+(E.f&&E.f!=='all'?E.f+'-':'')):'zero-stock-';
+  R.forEach(function(x,i){var A=x.area||'Unassigned';if(!i||(R[i-1].area||'Unassigned')!==A){var G=R.filter(function(y){return (y.area||'Unassigned')===A});items.push({sub:A+' area · '+G.length+' RSSPs · '+G.filter(function(y){return y.ok}).length+' available · '+G.filter(function(y){return y.zero.length}).length+' zero stock'})}items.push({x:x})});
   items.push({tot:1});
   var W=2400,P=50,RH=100,SH=60,top=330,body=items.reduce(function(a,it){return a+(it.sub?SH:RH)},0),H=top+70+body+140,K=Math.min(7680/W,16000/H),c=document.createElement('canvas');c.width=Math.round(W*K);c.height=Math.round(H*K);var x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';
   var F="'Barlow Condensed','Segoe UI',Arial,sans-serif",B="'Source Sans 3','Segoe UI',Arial,sans-serif";
   x.fillStyle='#F4F7FA';x.fillRect(0,0,W,H);var g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#E4002B');g.addColorStop(.55,'#F0447A');g.addColorStop(1,'#FFA62B');x.fillStyle=g;x.fillRect(0,0,W,14);
   var lg=document.querySelector('img.logo');if(lg&&lg.complete&&lg.naturalWidth){var lh=120,lw=lh*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,W-P-lw,44,lw,lh)}
-  x.fillStyle='#141C24';x.font='800 72px '+F;x.fillText('Zero stock report',P,115);
-  x.fillStyle='#5A6570';x.font='500 34px '+B;x.fillText((S.area==='All'?'Chandpur Region':S.area+' area')+' · stock as of '+E.sd+' · '+R.length+' of '+E.total+' RSSPs have a product at zero',P,168);
+  x.fillStyle='#141C24';x.font='800 72px '+F;x.fillText(TT,P,115);
+  x.fillStyle='#5A6570';x.font='500 34px '+B;x.fillText((S.area==='All'?'Chandpur Region':S.area+' area')+' · stock as of '+E.sd+' · '+(TK&&E.f!=='zero'?R.length+(R.length<E.total?' of '+E.total:'')+' live RSSPs · '+R.filter(function(r){return r.zero.length}).length+' with a product at zero':R.length+' of '+E.total+' RSSPs have a product at zero'),P,168);
   var nameX=P+20,nameW=440,avX=P+560,c0=P+660,cw=122,ac=STK_CATS.length-1,rob=[],cir=[],zX=c0+cw*(STK_CATS.length+ac)+30,zW=W-P-20-zX;
   STK_CATS.forEach(function(k,i){rob.push(c0+cw*i+cw/2)});STK_CATS.slice(0,ac).forEach(function(k,i){cir.push(c0+cw*(STK_CATS.length+i)+cw/2)});
   var ctr=function(t,cx,y){x.textAlign='center';x.fillText(t,cx,y);x.textAlign='left'};
@@ -1711,17 +1890,117 @@ function zeroExportImage(){
     var r=it.x;x.fillStyle='#141C24';x.font='700 36px '+B;x.fillText(fit(r.name,nameW),nameX,cy-8);x.fillStyle='#6A7682';x.font='500 24px '+B;x.fillText(fit([r.sup,r.dh].filter(Boolean).join(' · '),nameW),nameX,cy+26);
     if(r.ok)pill('Available',avX,cy,'#D7F7E8','#0E7A52',26);else pill('Not Available',avX,cy,'#FDE2E0','#B42318',26);
     STK_CATS.forEach(function(k,i){num(r.pc[k[0]].r,STK_LVL[k[0]],rob[i],cy)});STK_CATS.slice(0,ac).forEach(function(k,i){num(r.pc[k[0]].a,STK_LVL[k[0]],cir[i],cy)});
+    if(!r.zero.length){x.font='700 26px '+B;var nw=x.measureText('No zero').width+28;x.fillStyle='#D7F7E8';x.beginPath();if(x.roundRect)x.roundRect(zX,cy-30,nw,46,23);else x.rect(zX,cy-30,nw,46);x.fill();x.fillStyle='#0E7A52';x.fillText('No zero',zX+14,cy+2);y+=RH;return}
     x.font='700 26px '+B;var zw=x.measureText('Zero Stock').width+28;x.fillStyle='#FDE2E0';x.beginPath();if(x.roundRect)x.roundRect(zX,cy-30,zw,46,23);else x.rect(zX,cy-30,zw,46);x.fill();x.fillStyle='#B42318';x.fillText('Zero Stock',zX+14,cy+2);
     x.font='600 26px '+B;var words=r.zero.join(', ').split(' '),lines=[''],mx=zW-zw-16;words.forEach(function(w){var t=lines[lines.length-1]?lines[lines.length-1]+' '+w:w;if(x.measureText(t).width>mx&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=t});lines=lines.slice(0,2);
     x.fillStyle='#B42318';lines.forEach(function(l,li){x.fillText(l,zX+zw+14,cy+2+(li-(lines.length-1)/2)*30)});
     y+=RH});
   x.fillStyle='#8A949E';x.font='500 26px '+B;x.fillText('Available = at least '+STK_NORM.pre+' Prepaid SIMs and '+STK_NORM.kit+' Single SIM Kits in both Robi and Cirkle. Yellow is below '+STK_LVL.pre+' for Kit and Prepaid, below '+STK_LVL.mnp+' for MNP and Postpaid; red is zero.',P,H-72);x.fillText('RSSP Business Tracker · '+location.host,P,H-34);
-  setStatus('zeroStatus','Preparing the picture…');
-  c.toBlob(function(b){var name='zero-stock-'+E.date+'.png',file=new File([b],name,{type:'image/png'});
-    var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);setStatus('zeroStatus','Picture downloaded.','ok')};
-    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:'Zero stock report'}).then(function(){setStatus('zeroStatus','Picture shared.','ok')}).catch(function(e){if(e&&e.name==='AbortError')setStatus('zeroStatus','Sharing cancelled.','');else down()});
+  setStatus(ST,'Preparing the picture…');
+  c.toBlob(function(b){var name=FN+E.date+'.png',file=new File([b],name,{type:'image/png'});
+    var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);setStatus(ST,'Picture downloaded.','ok')};
+    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:TT}).then(function(){setStatus(ST,'Picture shared.','ok')}).catch(function(e){if(e&&e.name==='AbortError')setStatus(ST,'Sharing cancelled.','');else down()});
     else down()},'image/png');
 }
+
+/* Stock Excel: the tracker layout, one row per RSSP, with a Total row */
+function stkExportXlsx(which){
+  var Z=which==='zero',E=Z?S.zeroExport:S.trkExport,ST=Z?'zeroStatus':'trkStatus';if(!E||!E.rows.length)return;var R=E.rows,ac=STK_CATS.length-1;
+  var title=Z?'Zero stock report':'RSSP stock tracker',name=(Z?'zero-stock-':'rssp-stock-tracker-'+(E.f&&E.f!=='all'?E.f+'-':''))+E.date;
+  var build=function(X){
+    var hd=['Area','RSSP','RSSP code','SUP','DH','10 Prepaid & 5 Kit'].concat(STK_CATS.map(function(c){return 'Robi '+c[1]}),STK_CATS.slice(0,ac).map(function(c){return 'Cirkle '+c[1]}),['Zero stock items']);
+    var rows=[hd].concat(R.map(function(x){return [x.area||'Unassigned',x.name,x.code,x.sup||'',x.dh||'',x.ok?'Available':'Not Available'].concat(STK_CATS.map(function(c){return x.pc[c[0]].r}),STK_CATS.slice(0,ac).map(function(c){return x.pc[c[0]].a}),[x.zero.join(', ')||'No zero'])}));
+    rows.push(['Total','','','','',R.filter(function(x){return x.ok}).length+' / '+R.length].concat(STK_CATS.map(function(c){return R.reduce(function(a,x){return a+x.pc[c[0]].r},0)}),STK_CATS.slice(0,ac).map(function(c){return R.reduce(function(a,x){return a+x.pc[c[0]].a},0)}),['']));
+    var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=hd.map(function(h,i){return {wch:i===1||i===4?26:i===hd.length-1?40:Math.max(9,h.length+2)}});
+    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,Z?'Zero stock':'Stock tracker');
+    var xf=new File([X.write(wb,{bookType:'xlsx',type:'array'})],name+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    var cf=new File(['﻿'+X.utils.sheet_to_csv(ws)],name+'.csv',{type:'text/csv'}),can=function(f){try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+    var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(xf);a.download=xf.name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);setStatus(ST,'Excel file downloaded. Find it in your Downloads to open or share it.','ok')};
+    var share=function(file,msg){navigator.share({files:[file],title:title}).then(function(){setStatus(ST,msg,'ok')}).catch(function(e){if(e&&e.name==='AbortError'){setStatus(ST,'Sharing cancelled.','');return}down()})};
+    if(can(xf))share(xf,'Excel file shared.');else if(can(cf))share(cf,'Shared as a spreadsheet file (CSV), which opens in Excel and Google Sheets.');else down()};
+  var fail=function(e){setStatus(ST,'Could not make the Excel file: '+(e&&e.message||e),'err')};
+  if(window.XLSX){try{build(window.XLSX)}catch(e){fail(e)}return}
+  setStatus(ST,'Preparing the Excel file…');loadXLSX().then(function(X){try{build(X)}catch(e){fail(e)}}).catch(fail)}
+
+/* exports for "Functional bikes under 3 KM" */
+function bkMissSpec(){var E=S.bkMiss;return {E:E,title:'Functional bikes under 3 KM',file:'bikes-under-3km-'+E.day,status:'bkMissStatus',
+  sub:(S.area==='All'?'Chandpur Region':S.area)+' · '+E.lastD+' '+E.day.slice(0,4)+' · '+E.rows.length+' of '+E.run+' running bikes · not reported faulty'}}
+function bkMissImage(){var X=bkMissSpec(),E=X.E;if(!E||!E.rows.length)return;
+  xpImage({title:X.title,sub:X.sub,file:X.file,status:X.status,rows:E.rows,nameHead:'User',nameW:520,
+    name:{v:function(r){return r.user},s:function(r){return [r.desig,r.sup].filter(Boolean).join(' · ')}},
+    cols:[{t:'Chassis',w:2.0,v:function(r){return r.id},bold:1},{t:'Area · DH',w:2.9,v:function(r){return E.ar(r)+' · '+(r.dh||'–')}},
+      {t:'KM on\n'+E.lastD,w:1.1,v:function(r){return r.lastSt==='nodata'?'No data':kmFmt(r.lastKm)},tone:function(r){return r.lastSt==='low'?'a':'r'}},
+      {t:'Avg\nKM',w:.9,v:function(r){return r.elig?r.avg.toFixed(1):'–'}},{t:'Compli-\nance',w:1,v:function(r){return pct(r.comp)}},
+      {t:'Zero\ndays',w:.9,v:function(r){return r.zero},tone:function(r){return r.zero?'r':'g'}}],
+    note:'Yellow = under 3 KM, red = zero or no GPS data. Bikes with an open complaint are left out.'})}
+function bkMissExcel(){var X=bkMissSpec(),E=X.E;if(!E||!E.rows.length)return;
+  xpExcel({title:X.title,sheet:'Under 3 KM',file:X.file,status:X.status,
+    head:['#','User','Role','Supplier','Chassis','Area','DH','KM on '+E.lastD,'Avg KM','Compliance %','Zero days','Phone'],widths:[5,26,12,10,22,14,26,12,9,13,10,15],
+    rows:E.rows.map(function(r,i){return [i+1,r.user,r.desig||'',r.sup||'',r.id,E.ar(r),r.dh||'',r.lastSt==='nodata'?'No data':Math.round((r.lastKm||0)*10)/10,r.elig?Math.round(r.avg*10)/10:null,r.comp==null?null:Math.round(r.comp*1000)/10,r.zero,S.canEdit?(r.phone||''):'']})})}
+
+/* exports for the FIFO list and the old stock table */
+function stkWhere(){return S.area==='All'?'Chandpur Region':S.area+' area'}
+function fifoImage(){var E=S.fifoX;if(!E||!E.rows.length)return;
+  xpImage({title:'FIFO list: SIMs lifted till 31 Dec 2025',sub:stkWhere()+' · stock as of '+E.sd+' · '+E.rows.length+' SIMs · sell oldest first',file:'fifo-till-2025-12-31-'+E.date,status:'fifoStatus',rows:E.rows,nameHead:'SIM serial',nameW:480,
+    name:{v:function(f){return f.sn},s:function(f){return f.x.name}},
+    cols:[{t:'SUP · DH',w:2.6,v:function(f){return [f.x.sup,f.x.dh].filter(Boolean).join(' · ')}},{t:'Brand',w:1,v:function(f){return f.br},tone:function(f){return f.br==='Robi'?'r':'a'}},{t:'Product',w:1.6,v:function(f){return f.prod}},
+      {t:'DH\nlifted',w:1.2,v:function(f){return dlabel(f.dl)+' '+f.dl.slice(0,4)}},{t:'Age',w:.9,v:function(f){return (f.age/365).toFixed(1)+' yr'},tone:function(){return 'r'}},{t:'RSSP\nreceived',w:1.2,v:function(f){return f.rl?dlabel(f.rl)+' '+f.rl.slice(0,4):'–'}}],
+    note:'SIMs at live RSSPs that the DH lifted on or before 31 Dec 2025, oldest first.'})}
+function fifoExcel(){var E=S.fifoX;if(!E||!E.rows.length)return;
+  xpExcel({title:'FIFO list: SIMs lifted till 31 Dec 2025',sheet:'FIFO till 31 Dec 2025',file:'fifo-till-2025-12-31-'+E.date,status:'fifoStatus',
+    head:['#','SIM serial','RSSP','RSSP code','SUP','DH','Area','Brand','Product','DH lifting date','RSSP received','Age (years)'],widths:[5,24,24,12,18,26,12,8,16,14,14,11],
+    rows:E.rows.map(function(f,i){return [i+1,String(f.sn),f.x.name,f.x.code,f.x.sup||'',f.x.dh||'',f.x.area||'',f.br,f.prod,f.dl,f.rl||'',Math.round(f.age/365*10)/10]})})}
+function oldStkImage(){var E=S.oldStkX;if(!E||!E.rows.length)return;
+  xpImage({title:'Old stock by RSSP and SIM category',sub:stkWhere()+' · stock as of '+E.sd+' · lifted on or before 31 Dec 2025 · '+E.rows.length+' RSSPs · '+E.total+' SIMs',file:'old-stock-till-2025-12-31-'+E.date,status:'oldStkStatus',rows:E.rows,nameHead:'RSSP',nameW:480,
+    name:{v:function(q){return q.x.name},s:function(q){return [q.x.sup,q.x.dh].filter(Boolean).join(' · ')}},
+    cols:E.cats.map(function(k){return {t:k[1].replace(' ','\n'),w:1,v:function(q){return q.c[k[0]]||0},bold:1}}).concat([{t:'Robi',w:.9,v:function(q){return q.r}},{t:'Cirkle',w:.9,v:function(q){return q.a}},{t:'Total',w:.9,v:function(q){return q.n},tone:function(){return 'r'}},{t:'Oldest\nlifted',w:1.3,v:function(q){return dlabel(q.old)+' '+q.old.slice(0,4)}}]),
+    note:'SIMs at live RSSPs that the DH lifted on or before 31 Dec 2025. Highest count first.'})}
+function oldStkExcel(){var E=S.oldStkX;if(!E||!E.rows.length)return;
+  var sum=function(f){return E.rows.reduce(function(a,q){return a+f(q)},0)};
+  xpExcel({title:'Old stock by RSSP and SIM category',sheet:'Old stock till 31 Dec 2025',file:'old-stock-till-2025-12-31-'+E.date,status:'oldStkStatus',
+    head:['#','RSSP','RSSP code','SUP','DH','Area'].concat(E.cats.map(function(k){return k[1]}),['Robi','Cirkle','Total','Oldest lifted']),widths:[5,24,12,18,26,12],
+    rows:E.rows.map(function(q,i){return [i+1,q.x.name,q.x.code,q.x.sup||'',q.x.dh||'',q.x.area||''].concat(E.cats.map(function(k){return q.c[k[0]]||0}),[q.r,q.a,q.n,q.old])}).concat([['','Total','','','',''].concat(E.cats.map(function(k){return sum(function(q){return q.c[k[0]]||0})}),[sum(function(q){return q.r}),sum(function(q){return q.a}),E.total,''])])})}
+
+/* exports for DH wise stock by product (follows the brand chosen on screen; Excel always splits Robi and Cirkle) */
+function dhStkImage(){var E=S.dhStkX;if(!E||!E.rows.length)return;var v=function(o){return E.bk?o[E.bk]:o.r+o.a};
+  var tot=function(f){return E.rows.reduce(function(a,x){return a+f(x)},0)};
+  var rows=E.rows.concat([{tot:1,name:'Total',pc:(function(){var t={};E.cols.forEach(function(c){t[c[0]]={r:tot(function(x){return x.pc[c[0]].r}),a:tot(function(x){return x.pc[c[0]].a})}});return t})(),bt:tot(function(x){return x.bt})}]);
+  xpImage({title:'DH wise stock by product',sub:stkWhere()+' · stock as of '+E.sd+' · '+(E.bk?E.B+' only':'Robi and Cirkle together')+' · distributor and DSR stock · '+E.rows.length+' DHs',file:'dh-stock-by-product-'+(E.bk?E.B.toLowerCase()+'-':'')+E.date,status:'dhStkStatus',rows:rows,nameHead:'DH',nameW:480,
+    name:{v:function(x){return x.name},s:function(x){return x.tot?'':[x.terr,x.sup].filter(Boolean).join(' · ')}},
+    cols:E.cols.map(function(c){return {t:c[1].replace(' ','\n'),w:1,v:function(x){return fmt(v(x.pc[c[0]]))},tone:function(x){return !x.tot&&!v(x.pc[c[0]])?'r':''},bold:0}}).concat([{t:'Total',w:1.1,v:function(x){return fmt(x.bt)},bold:1}]),
+    note:'Stock at the distributor and its DSRs. Red = zero. Other is recycled, counter-attack and eSIM.'})}
+function dhStkExcel(){var E=S.dhStkX;if(!E||!E.rows.length)return;
+  var head=['DH','DH code','Territory','Area','SUP'];E.cols.forEach(function(c){head.push(c[1]+' Robi',c[1]+' Cirkle',c[1]+' Total')});head.push('Robi total','Cirkle total','Total');
+  var line=function(x){var o=[x.name,x.code,x.terr||'',x.area||'',x.sup||''],r=0,a=0;E.cols.forEach(function(c){var p=x.pc[c[0]];o.push(p.r,p.a,p.r+p.a);r+=p.r;a+=p.a});return o.concat([r,a,r+a])};
+  var rows=E.rows.map(line),T=['Total','','','',''];for(var i=5;i<head.length;i++)T.push(rows.reduce(function(s2,r2){return s2+(+r2[i]||0)},0));
+  xpExcel({title:'DH wise stock by product',sheet:'DH stock by product',file:'dh-stock-by-product-'+E.date,status:'dhStkStatus',head:head,widths:[26,12,16,12,18],rows:rows.concat([T])})}
+
+/* DH (RDMS) code from a DH name, matched against the stock file's DH list (names differ slightly: M/S, Robi) */
+function dhKey(n){return String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^ms/,'').replace(/robi$/,'')}
+function dhCodeOf(name){var K=S.stock&&S.stock.latest,k=dhKey(name);if(!k||!K||!K.dh)return '';
+  if(!S._dhCodes||S._dhCodes.src!==K){var m={};Object.keys(K.dh).forEach(function(c){m[dhKey(K.dh[c].name)]=c});S._dhCodes={src:K,m:m}}
+  return S._dhCodes.m[k]||''}
+
+/* Robi DH code from the base master file (RB DH NAME, RB DH CODE), else from the Activation file's distributor code; admin data */
+function dhRobiOf(name){var k=dhKey(name);if(!k)return '';var B=S.base;
+  if(!S._dhRobi||S._dhRobi.src!==B||S._dhRobi.docs!==S.docs){var m={};
+    Object.keys(S.docs||{}).forEach(function(c){var d=S.docs[c];if(d&&d.ids&&d.ids.dr&&d.distributor)m[dhKey(d.distributor)]=d.ids.dr});
+    if(B&&B.rows)Object.keys(B.rows).forEach(function(c){var r=B.rows[c],n=r['RB DH NAME'],v=r['RB DH CODE'];if(n&&v)m[dhKey(n)]=String(v).replace(/\.0+$/,'')});
+    S._dhRobi={src:B,docs:S.docs,m:m}}
+  return S._dhRobi.m[k]||''}
+
+/* Rider phone for Call/WhatsApp. Excel often saves the mapping CSV with phones as 8.80161E+12, which drops digits;
+   then the full number is taken from the DH staff list or the Activation file by the rider's name (must start with the same digits). */
+function bikePhoneNorm(d){d=String(d||'').replace(/\D/g,'');if(d.length===13&&d.slice(0,3)==='880')return '+'+d;if(d.length===11&&d[0]==='0')return '+88'+d;if(d.length===10&&d[0]==='1')return '+880'+d;return ''}
+function bikePhone(raw,name){var s=String(raw||'').trim(),m=s.match(/^(\d+)(?:\.(\d+))?e\+?(\d+)$/i),pre='';
+  if(!m){var n=bikePhoneNorm(s.replace(/\.0+$/,''));if(n)return n;pre=s.replace(/\D/g,'')}else pre=m[1]+(m[2]||'');
+  var key=function(x){return String(x||'').toLowerCase().replace(/[^a-z]/g,'')},k=key(bikeCleanUser(name));if(!k)return '';
+  if(!S._bkPh||S._bkPh.a!==S.staff||S._bkPh.b!==S.meta){var M={},add=function(nm,ph){var kk=key(nm),p=bikePhoneNorm(ph);if(kk&&p)(M[kk]=M[kk]||{})[p]=1};
+    ((S.staff&&S.staff.ppl)||[]).forEach(function(e){add(e.n,e.p)});
+    var bp=(S.meta&&S.meta.bps)||{};Object.keys(bp).forEach(function(id){Object.keys(bp[id].names||{}).forEach(function(nm){add(rsspCleanBp(nm),id)})});
+    S._bkPh={a:S.staff,b:S.meta,M:M}}
+  var c=Object.keys(S._bkPh.M[k]||{}).filter(function(p){var d=p.replace(/\D/g,'');d=d.length===13?d:'88'+d;var q=pre.length>=3&&pre.slice(0,3)==='880'?pre:(pre[0]==='0'?'88'+pre:pre);return !q||d.indexOf(q.slice(0,Math.min(q.length,12)))===0});
+  return c.length===1?c[0]:''}
 /* ---------- HQ targets (admin only): month-wise, read from the RSSP Wise sheet ---------- */
 var TGT_COLS={name:'RSSP Name',code:'Robi SIM POS',ga:'Total GA Target',rfo:'DSO GA TGT',agent:'Agent GA TGT',fwa:'FWA TGT',el:'EL Sales',redeem:'Dhonnobad card redemption tgt',card:'Card Distribution Tgt'};
 function hqTarget(code){var T=S.master&&S.master.targets,m=S.meta&&S.meta.month;var x=T&&m&&T[m];return x&&x.rssp?x.rssp[code]||null:null}
@@ -1811,7 +2090,7 @@ function handleStaffRows(rows,fileName){
   var v=function(r,k){var x=I[k]<0?'':r[I[k]];return (x instanceof Date&&!isNaN(x))?new Date(x.getTime()+12*3600000):x},str=function(x){return x==null?'':String(x).trim()},P={},dump='';
   for(var i=1;i<rows.length;i++){var r=rows[i];if(!r)continue;var ds=str(v(r,'ds')),pc=str(v(r,'pc'));if(!/rssp/i.test(ds)&&!/^rssp/i.test(pc))continue;
     var ph=phone10(v(r,'ph')),j=rsspNormDate(v(r,'j'));if(!ph||!j)continue;if(!dump)dump=rsspNormDate(v(r,'dump'));
-    var role=/agent/i.test(ds+' '+pc)?'Agent':/supervisor/i.test(ds+' '+pc)?'Supervisor':'RFO',act=/^y/i.test(str(v(r,'a'))),k=idHash(ph);
+    var role=/agent/i.test(ds+' '+pc)?'Agent':/supervisor/i.test(ds+' '+pc)?'Supervisor':'RFO',rc0=str(v(r,'rc')),act=/^y/i.test(str(v(r,'a')))&&(role==='Supervisor'||!!rc0),k=idHash(ph);/* RFO and Agent count as active only when an Assist Code is tagged (Imtiaz's rule); RSSP Supervisors carry no Assist Code */
     var e={h:k,n:str(v(r,'n')).replace(/\s*RSSP(AG|DSO)_[\w]+$/i,'').replace(/\s+RSSP DSO$/i,'').trim(),r:role,j:j,a:act?1:0,dc:str(v(r,'dc')),pc:pc,rc:str(v(r,'rc')),p:'0'+ph};
     if(!P[k]||(act&&!P[k].a)||(act===!!P[k].a&&j>P[k].j))P[k]=e}
   var ppl=Object.keys(P).map(function(k){return P[k]});
@@ -1821,6 +2100,8 @@ function handleStaffRows(rows,fileName){
   return apiSave({kind:'staff',data:{date:dump||dhakaToday(),fileName:fileName||'',uploadedAt:new Date().toISOString(),ppl:ppl}}).then(loadData).then(function(){
     return 'Staff list saved: '+act.filter(function(e){return e.r==='RFO'}).length+' RFOs and '+act.filter(function(e){return e.r==='Agent'}).length+' Agents active (joining dates and phones kept for admin only; ID and birth date left out). Open the RFO and Agent tabs to see AON.'});
 }
+/* the same rule on a staff list saved before it existed */
+function staffRule(St){if(St&&St.ppl&&!St.ruled){St.ppl.forEach(function(e){if(e.r!=='Supervisor'&&!e.rc)e.a=0});St.ruled=1}return St}
 function staffIdx(){var St=S.staff;if(!St||!St.ppl)return null;if(S._stIdx&&S._stIdx.src===St)return S._stIdx.m;var m={};St.ppl.forEach(function(e){m[e.h]=e});S._stIdx={src:St,m:m};return m}
 function staffFor(bid){var m=staffIdx();if(!m)return null;var p=phone10(bid);return p?m[idHash(p)]||null:null}
 /* ---------- Ongoing Campaigns ---------- */
@@ -2090,8 +2371,7 @@ function weeklyDigest(f,cal,st){
     '*GA:* '+fmt(ga)+(gp!=null?' ('+gr(ga,gp)+' vs the week before, '+fmt(gp)+')':''),'*Replacement:* '+fmt(rep)+' · *FWA:* '+fmt(fwa),'*GA month to date:* '+fmt(gaM)];/* targets stay private: never in the shared text */
   if(BK)t.push('*Bikes ≥3 KM:* '+pct(BK.ok/BK.el)+' of bike days');
   if(st){t.push('','*Stars of the week*');if(st.rssp[0])t.push('🏆 RSSP: '+st.rssp[0].name+' · '+fmt(st.rssp[0].v)+' GA');if(st.rfo[0])t.push('⭐ RFO: '+st.rfo[0].name+' ('+st.rfo[0].rssp+') · '+fmt(st.rfo[0].v)+' GA');if(st.agent[0])t.push('⭐ Agent: '+st.agent[0].name+' ('+st.agent[0].rssp+') · '+fmt(st.agent[0].v)+' GA');if(st.rider[0])t.push('🏍️ Rider: '+st.rider[0].name+' · '+fmt(st.rider[0].v)+' KM')}
-  if(imp)t.push('','*Most improved:* '+imp.name+' · '+fmt(imp.v)+' GA ('+gr(imp.v,imp.p)+')');
-  t.push('','*Needs a push:*');weak.forEach(function(x,i){t.push((i+1)+'. '+x.name+' · '+fmt(x.v)+' GA'+(x.p!=null?' ('+gr(x.v,x.p)+')':''))});
+  /* weekly Needs a push removed (22 Nov 2026) */
   t.push('','Dashboard: '+location.origin);
   /* ---- page view: coloured cards, day by day bars, four ranked lists, SUP table ---- */
   var gpill=function(v,p){if(p==null)return '';if(!p)return v?'<span class="gr up">New</span>':'';var g=Math.round((v/p-1)*100);return g===0?'<span class="gr flat">0%</span>':'<span class="gr '+(g>0?'up':'down')+'">'+(g>0?'▲ ':'▼ ')+Math.abs(g)+'%</span>'};
@@ -2110,14 +2390,20 @@ function weeklyDigest(f,cal,st){
   var dayV=function(i){return live.reduce(function(a,r){var d=r.daily[r.daily.length-n+i];return a+(d?gaOf(d):0)},0)},dayP=function(i){if(!hasPrev)return null;return live.reduce(function(a,r){var d=r.daily[r.daily.length-2*n+i];return a+(d?gaOf(d):0)},0)};
   var DV=[],mx=1;for(var q=0;q<n;q++){var a1=dayV(q),b1=dayP(q);DV.push([a1,b1]);mx=Math.max(mx,a1,b1||0)}
   var WDN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  var bars='<div class="wkbars">'+DV.map(function(x,q){var d=win[q],wd=WDN[new Date(d+'T00:00:00Z').getUTCDay()],off=isOffDay(d);return '<div class="wkday'+(off?' off':'')+'"><div class="wkcol"><i class="pv" style="height:'+(x[1]==null?0:Math.round(x[1]/mx*100))+'%" title="Week before: '+(x[1]==null?'–':fmt(x[1]))+'"></i><i class="cv" style="height:'+Math.round(x[0]/mx*100)+'%" title="'+dlabel(d)+': '+fmt(x[0])+' GA"></i></div><b>'+fmt(x[0])+'</b><span>'+wd+' '+(+d.slice(8))+'</span></div>'}).join('')+'</div>'+
-    '<div class="legend" style="margin-top:4px"><span><i class="sw" style="background:#2E9CF4"></i>This week</span>'+(hasPrev?'<span><i class="sw" style="background:#C9D5E2"></i>Same day a week before</span>':'')+'</div>';
+  /* every bar carries its number on top; tapping a day shows the full comparison below the chart */
+  var pxH=function(v){return v==null?0:Math.max(v?3:0,Math.round(v/mx*104))},gchg=function(v,p){if(p==null||!p)return '';var g=v/p-1;return '<em class="wkg '+(g>0.005?'up':g<-0.005?'dn':'')+'">'+(g>0?'+':'')+Math.round(g*100)+'%</em>'};
+  var bars='<div class="wkbars">'+DV.map(function(x,q){var d=win[q],wd=WDN[new Date(d+'T00:00:00Z').getUTCDay()],off=isOffDay(d),pd=addDays(d,-7);
+      return '<button type="button" class="wkday'+(off?' off':'')+(q===DV.length-1?' sel':'')+'" data-wk="'+esc([wd+' '+dlabel(d),x[0],x[1]==null?'':x[1],wd+' '+dlabel(pd),off?1:0].join('|'))+'" aria-label="'+esc(wd+' '+dlabel(d)+': '+fmt(x[0])+' GA'+(x[1]!=null?', week before '+fmt(x[1]):''))+'"><div class="wkcol">'+
+        (hasPrev?'<div class="wkb"><small class="pvl">'+(x[1]==null?'–':fmt(x[1]))+'</small><i class="pv" style="height:'+pxH(x[1])+'px"></i></div>':'')+
+        '<div class="wkb"><small class="cvl">'+fmt(x[0])+'</small><i class="cv" style="height:'+pxH(x[0])+'px"></i></div></div><span>'+wd+' '+(+d.slice(8))+'</span>'+gchg(x[0],x[1])+'</button>'}).join('')+'</div>'+
+    '<div class="wktip" id="wkTip" aria-live="polite"></div>'+
+    '<div class="legend" style="margin-top:4px"><span><i class="sw" style="background:#2E9CF4"></i>This week</span>'+(hasPrev?'<span><i class="sw" style="background:#C9D5E2"></i>Same day a week before</span><span class="note">Tap a day for details</span>':'')+'</div>';
   /* four ranked lists */
   var withP=hasPrev?W.filter(function(x){return x.p>=10}).map(function(x){x.g=x.v/x.p-1;return x}):[];
   var top=W.slice().sort(function(a,b){return b.v-a.v}).slice(0,3),up=withP.slice().sort(function(a,b){return b.g-a.g}).filter(function(x){return x.g>0}).slice(0,3),down=withP.slice().sort(function(a,b){return a.g-b.g}).filter(function(x){return x.g<0}).slice(0,3);
   var item=function(x){return '<li><button class="linkbtn" data-open="'+esc(x.code)+'">'+esc(x.name)+'</button><span><b>'+fmt(x.v)+'</b> GA '+gpill(x.v,x.p)+'</span></li>'};
   var box=function(title,cls,L,empty){return '<div class="panel briefbox '+cls+'"><h3>'+title+'</h3>'+(L.length?'<ol class="brieflist">'+L.map(item).join('')+'</ol>':'<p class="note">'+empty+'</p>')+'</div>'};
-  var lists='<div class="wklists">'+box('🏆 Top this week','good',top,'No sales yet')+box('📈 Most improved','good',up,hasPrev?'Nobody grew this week':'Needs two full weeks of data')+box('📉 Biggest drop','crit',down,hasPrev?'Nobody dropped this week':'Needs two full weeks of data')+box('📣 Needs a push','crit',weak,'None')+'</div>';
+  var lists='<div class="wklists two">'+box('📉 Biggest drop','crit',down,hasPrev?'Nobody dropped this week':'Needs two full weeks of data')+'</div>';
   /* SUP view */
   var SG={};live.forEach(function(r){var u=supOfDh(r.distributor),x=SG[u]||(SG[u]={n:0,v:0,p:0,z:0});var w=W.filter(function(y){return y.code===r.code})[0];x.n++;x.v+=w.v;x.p+=w.p||0;x.z+=w.zero});
   var sups=Object.keys(SG).sort(function(a,b){return SG[b].v-SG[a].v});
@@ -2130,8 +2416,8 @@ function weeklyDigest(f,cal,st){
     '<section class="section">'+lists+'</section>'+
     '<section class="section"><div class="sechead"><h2 style="font-size:1.05rem">SUP this week</h2></div>'+supT+'</section>'+
     '<section class="section"><div class="sharerow" style="justify-content:flex-start;margin:0"><button class="wabtn" type="button" data-wkshare>'+WA_ICON+' Send weekly digest</button><button class="imgbtn" type="button" data-wkcopy>Copy text</button></div></section>';
-  /* the WhatsApp text gets the top three and the SUP lines too */
-  var add=['','*Top this week:*'].concat(top.map(function(x,k){return (k+1)+'. '+x.name+' · '+fmt(x.v)+' GA'+(x.p!=null&&x.p?' ('+gr(x.v,x.p)+')':'')}));
+  /* the WhatsApp text gets the SUP lines too */
+  var add=[];/* Top this week and Most improved were removed (Nov 2026) */
   add.push('','*SUP this week:*');sups.forEach(function(u){var x=SG[u];add.push(u+' · '+fmt(x.v)+' GA'+(hasPrev&&x.p?' ('+gr(x.v,x.p)+')':''))});
   var tail=t.splice(t.length-2,2);t=t.concat(add,tail);
   return {html:h,text:t.join('\n')};
@@ -2151,7 +2437,8 @@ function viewBrief(rows,f,cal){
   /* campaigns ending within 3 days */
   var today=dhakaToday(),CE=campList().map(function(c){return {c:c,s:campState(c,today)}}).filter(function(x){return x.s.k==='run'&&x.s.left<=3}).sort(function(a,b){return a.s.left-b.s.left});
   var hasRole=f.some(function(r){return r.daily.some(function(d){return (d.rfo||0)+(d.agent||0)>0})});
-  var zGA=f.filter(function(r){return briefLastGA(r)===0}).sort(function(a,b){return a.ga-b.ga}),zRFO=hasRole?f.filter(function(r){return briefLastGA(r)>0&&(r.last.rfo||0)===0}):[];
+  var zGA=f.filter(function(r){return briefLastGA(r)===0}).sort(function(a,b){return a.ga-b.ga}),zRFO=hasRole?f.filter(function(r){return (r.last.rfo||0)===0}).sort(function(a,b){return briefLastGA(a)-briefLastGA(b)||a.name.localeCompare(b.name)}):[];/* every RSSP whose RFO sold nothing that day, including RSSPs with zero GA in total (fixed 22 Nov 2026: those were left out) */
+  var rfoOf=function(r){var T=S.preview?null:staffOfRssp(r.code);if(!T)return '';return T.list.filter(function(e){return e.r==='RFO'&&!e.none&&e.a}).map(function(e){return e.n}).join(', ')};
   var live=f.filter(function(r){return !r.silent}),top=live.slice().sort(function(a,b){return briefLastGA(b)-briefLastGA(a)||b.ga-a.ga}).slice(0,3),bot=live.slice().sort(function(a,b){return briefLastGA(a)-briefLastGA(b)||(a.pace!=null&&b.pace!=null?a.pace-b.pace:a.ga-b.ga)}).slice(0,3);
   var DSb=null,h=(DSb?'<section class="section"><div class="sechead"><h2>Data status</h2><span class="note">'+(DSb.late?DSb.late+' file'+(DSb.late>1?'s need':' needs')+' a fresh upload':'Everything is up to date')+' · <button class="linkbtn" data-goto="setup">Upload</button></span></div>'+DSb.html+'</section>':'')+'<section class="section"><div class="sechead"><h2>Morning brief · '+dl+'</h2><span class="note">'+(ago<=1?'Yesterday\'s numbers':'Latest day in the file')+' and what needs action today</span></div>'+waButton()+'<div class="kpis">'+
     kpi('GA on '+dl,fmt(gaL),'Day before '+fmt(prevD)+' · 7-day avg '+fmt(avg7))+
@@ -2164,10 +2451,10 @@ function viewBrief(rows,f,cal){
     (SK?kpi('Zero SIM stock RSSPs',fmt(SK.zero.length)+'<span style="font-size:1.1rem;color:var(--muted)"> / '+SK.all+'</span>','Stock as of '+dlabel(SK.date)+' · at least one product at zero',SK.zero.length?'bad':'good'):'')+
     '</div></section>';
   var rlist=function(L,cls){return '<ol class="brieflist '+cls+'">'+L.map(function(r){return '<li><button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button><span><b>'+fmt(briefLastGA(r))+'</b> GA · MTD '+fmt(r.ga)+(r.lmGa!=null?' '+grCell(r.ga,r.lmGa):'')+'</span></li>'}).join('')+'</ol>'};
-  h+='<section class="section"><div class="briefduo"><div class="panel briefbox good"><h3>🏅 Top 3 on '+dl+'</h3>'+rlist(top,'')+'</div><div class="panel briefbox crit"><h3>📣 Needs a push today</h3>'+rlist(bot,'')+'</div></div></section>';
+  /* Top 3 and Needs a push today removed (Nov 2026) */
   var act2=[],chip=function(t,sub,attr){return '<span class="achip"'+(attr||'')+'>'+esc(t)+(sub?' <small>'+esc(sub)+'</small>':'')+'</span>'};
-  if(zGA.length)act2.push({sev:'crit',t:'RSSPs with zero GA on '+dl,items:zGA.map(function(r){return chip(r.name,fmt(r.ga)+' MTD')}),txt:zGA.map(function(r){return r.name})});
-  if(zRFO.length)act2.push({sev:'crit',t:'RFO made no GA on '+dl,items:zRFO.map(function(r){return chip(r.name,(r.last.agent||0)?'Agent '+r.last.agent+' GA':'')}),txt:zRFO.map(function(r){return r.name})});
+  /* RSSPs with zero GA removed from the action list (22 Nov 2026); those RSSPs still show under RFO made no GA as 'No GA at the RSSP' */
+  if(zRFO.length)act2.push({sev:'crit',t:'RFO made no GA on '+dl,items:zRFO.map(function(r){var n=rfoOf(r),a=r.last.agent||0;return chip(r.name,[n,briefLastGA(r)?(a?'Agent '+a+' GA':''):'No GA at the RSSP'].filter(Boolean).join(' · '))}),txt:zRFO.map(function(r){var n=rfoOf(r);return r.name+(n?' ('+n+')':'')})});
   if(BK&&BK.zero.length)act2.push({sev:'crit',t:'Zero KM bikes on '+dlabel(BK.day),items:BK.zero.map(function(r){return chip(r.user,r.dh)}),txt:BK.zero.map(function(r){return r.user+' ('+r.dh+')'})});
   h+='<section class="section"><div class="sechead"><h2>Action list for today</h2><span class="note">'+(act2.length?act2.reduce(function(a,g){return a+g.items.length},0)+' items':'Nothing urgent')+'</span></div>'+
     (act2.length?'<div class="actgrid">'+act2.map(function(g){return '<div class="actbox '+g.sev+'"><div class="actt"><b>'+g.t+'</b><span class="acount">'+g.items.length+'</span></div><div class="achips">'+g.items.join('')+'</div></div>'}).join('')+'</div>':'<div class="panel empty"><p class="note">No zero GA, RFOs without GA or zero KM bikes. Good start to the day.</p></div>')+'</section>';
@@ -2176,13 +2463,13 @@ function viewBrief(rows,f,cal){
   if(ad)h+='<section class="section"><div class="sechead"><h2>Month report</h2><span class="note">Only you see this</span></div><div class="panel reportbox"><div><b>'+(cal.full&&cal.elapsed===cal.dim?'Month-end report':'Month-to-date report')+' · '+mlabel(S.month||S.meta.month)+'</b><p class="note">A printable report through '+dl+': headline KPIs, RSSP ranking, SUP scorecard, RFO and Agent, bikes, stock and month-on-month trend. Opens in a new tab; choose <b>Save as PDF</b> in the print window.</p></div><button class="btn" id="monthReport">📄 Create PDF report</button></div></section>';
   /* share */
   var t=['*Morning brief · '+dl+'*','RSSP · '+(S.area==='All'?'Chandpur Region':S.area),'','*GA on '+dl+':* '+fmt(gaL)+' (day before '+fmt(prevD)+')','*GA MTD:* '+fmt(gaM)+(lmG?' ('+(gaM>=lmG?'▲ ':'▼ ')+Math.abs(Math.round((gaM/lmG-1)*100))+'% vs LMTD)':''),'*Active RSSPs:* '+act+' of '+f.length,'*Replacement:* '+fmt(repL)+' · *FWA:* '+fmt(fwL)];
-  if(BK)t.push('*Bikes ≥3 KM:* '+BK.ok+' of '+BK.el);t.push('','*Top 3:* '+top.map(function(r){return r.name+' '+briefLastGA(r)}).join(', '),'*Needs a push:* '+bot.map(function(r){return r.name+' '+briefLastGA(r)}).join(', '));
+  if(BK)t.push('*Bikes ≥3 KM:* '+BK.ok+' of '+BK.el);
   act2.forEach(function(g){t.push('','*'+g.t+' ('+g.items.length+')*');g.txt.slice(0,12).forEach(function(x,i){t.push((i+1)+'. '+x)});if(g.txt.length>12)t.push('+ '+(g.txt.length-12)+' more on the dashboard')});
   if(st){t.push('','*Stars of the week ('+dlabel(st.from)+' to '+dlabel(st.to)+')*');if(st.rssp[0])t.push('🏆 RSSP: '+st.rssp[0].name+' · '+fmt(st.rssp[0].v)+' GA');if(st.rfo[0])t.push('⭐ RFO: '+st.rfo[0].name+' ('+st.rfo[0].rssp+') · '+fmt(st.rfo[0].v)+' GA');if(st.agent[0])t.push('⭐ Agent: '+st.agent[0].name+' ('+st.agent[0].rssp+') · '+fmt(st.agent[0].v)+' GA');if(st.rider[0])t.push('🏍️ Rider: '+st.rider[0].name+' · '+fmt(st.rider[0].v)+' KM')}
   t.push('','Dashboard: '+location.origin);S.waText=t.join('\n');
   var K2=[{l:'GA on '+dl,v:fmt(gaL),s:'Day before '+fmt(prevD)},{l:'RSSP GA MTD',v:fmt(gaM),s:lmG?'LMTD '+fmt(lmG):'',g:lmG?(gaM>=lmG?'▲ ':'▼ ')+Math.abs(Math.round((gaM/lmG-1)*100))+'%':'',up:gaM>=(lmG||0)},{l:'Active RSSPs',v:act+' / '+f.length,s:'on '+dl},{l:'Replacement · FWA',v:fmt(repL)+' · '+fmt(fwL),s:'on '+dl}];
   if(BK)K2.push({l:'Bikes ≥3 KM',v:BK.ok+' / '+BK.el,s:'on '+dlabel(BK.day)});if(SK)K2.push({l:'Below 10 + 5 stock',v:SK.fail.length+' / '+SK.all,s:'RSSPs, as of '+dlabel(SK.date)});
-  var secs=[{t:'Top 3 on '+dl,sev:'good',items:top.map(function(r){return r.name+' · '+briefLastGA(r)+' GA'})},{t:'Needs a push today',sev:'warn',items:bot.map(function(r){return r.name+' · '+briefLastGA(r)+' GA'})}].concat(act2.map(function(g){return {t:g.t,sev:g.sev,items:g.txt}}));
+  var secs=[].concat(act2.map(function(g){return {t:g.t,sev:g.sev,items:g.txt}}));
   if(st)secs.push({t:'Stars of the week',sev:'info',items:[st.rssp[0]&&('RSSP: '+st.rssp[0].name+' · '+fmt(st.rssp[0].v)+' GA'),st.rfo[0]&&('RFO: '+st.rfo[0].name+' · '+fmt(st.rfo[0].v)+' GA'),st.agent[0]&&('Agent: '+st.agent[0].name+' · '+fmt(st.agent[0].v)+' GA'),st.rider[0]&&('Rider: '+st.rider[0].name+' · '+fmt(st.rider[0].v)+' KM')].filter(Boolean)});
   S.imgSpec={file:'morning-brief-'+day,title:'Morning Brief',sub:'RSSP · '+dl+' '+day.slice(0,4)+(S.area==='All'?'':' · '+S.area),kpis:K2,sections:secs};
   return h}
@@ -2454,15 +2741,37 @@ function handleBankRows(rows,hr,fileName){
     return 'Data bank saved: '+n+' RSSPs, '+mlabel(ms[0])+' to '+mlabel(ms[ms.length-1])+' ('+ms.length+' months). Only you see it, in the Data Bank tab.'+(miss.length?' Not matched to a site RSSP: '+miss.join(', ')+'.':'')});
 }
 /* month totals per RSSP from an Activation upload, kept for the data bank */
-function bankAutoFrom(M){var o={};Object.keys(M.rssp).forEach(function(c){var R=M.rssp[c],t={ga:0,rfo:0,ag:0,rep:0};Object.keys(R.days||{}).forEach(function(d){var a=R.days[d];t.ga+=a[0]+a[1];t.rep+=a[2]+a[3];t.rfo+=a[12]||0;t.ag+=a[13]||0});o[c]=t});return o}
+/* month totals for one RSSP from its daily arrays; the role split of replacement and FWA exists only in files uploaded from Nov 2026 */
+function bankMonthOf(R){var t={ga:0,rfo:0,ag:0,rep:0,fwa:0},sp=false,x={rr:0,ra:0,fr:0,fa:0};Object.keys(R.days||{}).forEach(function(d){var a=R.days[d];t.ga+=a[0]+a[1];t.rep+=a[2]+a[3];t.fwa+=a[6]||0;t.rfo+=a[12]||0;t.ag+=a[13]||0;if(a.length>=20){sp=true;x.rr+=a[16];x.ra+=a[17];x.fr+=a[18];x.fa+=a[19]}});if(sp)Object.assign(t,x);return t}
+/* month totals per person (RFO / Agent), keyed by BP User ID: GA and physical SIM replacement, with the person's main RSSP */
+function bankBpOf(meta){var o={};Object.keys((meta&&meta.bps)||{}).forEach(function(id){var b=meta.bps[id];if(!b||!b.names)return;var role=b.role||topKey(b.roles)||'';if(role!=='RFO'&&role!=='Agent')return;var ga=0,rep=0;Object.keys(b.days||{}).forEach(function(d){ga+=b.days[d]||0});Object.keys(b.rd||{}).forEach(function(d){rep+=b.rd[d]||0});if(!ga&&!rep)return;o[id]={n:rsspCleanBp(topKey(b.names)),r:role,c:topKey(b.rssp)||topKey(b.rr||{})||'',ga:ga,rep:rep}});return o}
+/* months uploaded before person totals were kept: read each month file once and store its person totals */
+function bankBpBackfill(){
+  var A=(S.bank&&S.bank.auto)||{},miss=(S.months||[]).filter(function(m){return !(A[m]&&A[m].bp)}),chain=Promise.resolve(),n=0;
+  if(!miss.length)return;var btn=$('bankBpFill');if(btn)btn.disabled=true;
+  setStatus('bankBpSt','Reading '+miss.length+' uploaded month'+(miss.length>1?'s':'')+'…');
+  miss.forEach(function(m){chain=chain.then(function(){
+    return fetchRetry('/api/data?month='+encodeURIComponent(m)+'&t='+Date.now(),{headers:{'x-view-key':S.viewKey||'','x-admin-key':S.adminKey||'','x-pass':gatePassHeader()},cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+      if(!j||!j.meta||j.month!==m)return;n++;setStatus('bankBpSt','Saving '+mlabel(m)+' ('+n+' of '+miss.length+')…');
+      return apiSave({kind:'bankauto',month:m,asOf:j.meta.asOf||'',full:+String(j.meta.asOf||'').slice(8,10)>=(j.meta.daysInMonth||31),data:bankAutoFrom({rssp:j.rssp||{}}),bp:bankBpOf(j.meta)})})})});
+  chain.then(loadData).then(function(){setStatus('bankBpSt','Done: '+n+' month'+(n>1?'s':'')+' added to the RFO and Agent history.','ok')}).catch(function(e){if(btn)btn.disabled=false;setStatus('bankBpSt',(e&&e.message)||'Could not finish','err')});
+}
+function bankPplExcel(role){var X=(S._bankPpl||{})[role];if(!X)return;xpExcel({title:role+' month on month',sheet:role+' MoM',file:role.toLowerCase()+'-month-on-month-'+(X.k||'ga'),status:'bankBpSt',head:X.head,rows:X.rows,widths:[22,22,26,18,12].concat(X.head.slice(5).map(function(){return 9}))})}
+function bankAutoFrom(M){var o={};Object.keys(M.rssp).forEach(function(c){o[c]=bankMonthOf(M.rssp[c])});return o}
 function bankData(){
   var B=S.bank;if(!B)return null;var ms={},rs={};(B.months||[]).forEach(function(m){ms[m]='x'});
   Object.keys(B.rssp||{}).forEach(function(c){var X=B.rssp[c];rs[c]={code:c,name:X.name,area:X.area,sup:X.sup,agent:X.agent,start:X.start,m:{}};Object.keys(X.m||{}).forEach(function(m){var v=Object.assign({},X.m[m]);if(v.ga==null&&(v.ag!=null||v.rfo!=null))v.ga=(v.ag||0)+(v.rfo||0);rs[c].m[m]=v})});
   var A=B.auto||{};Object.keys(A).forEach(function(m){if(ms[m]==='x')return;ms[m]=A[m].full?'s':'p';Object.keys(A[m].rssp||{}).forEach(function(c){var I=infoFor(c),r=rs[c]||(rs[c]={code:c,name:I.name,area:I.area,sup:supOfDh(I.distributor),m:{}});r.m[m]=Object.assign({},r.m[m]||{},A[m].rssp[c])})});
   /* the month on screen right now, if newer than anything stored */
-  if(S.meta&&S.meta.month&&!ms[S.meta.month]){var cm=S.meta.month;ms[cm]='p';Object.keys(S.docs||{}).forEach(function(c){var R=S.docs[c],t={ga:0,rfo:0,ag:0,rep:0};Object.keys(R.days||{}).forEach(function(d){var a=R.days[d];t.ga+=a[0]+a[1];t.rep+=a[2]+a[3];t.rfo+=a[12]||0;t.ag+=a[13]||0});var I=infoFor(c),r=rs[c]||(rs[c]={code:c,name:I.name,area:I.area,sup:supOfDh(I.distributor),m:{}});r.m[cm]=t})}
+  if(S.meta&&S.meta.month&&!ms[S.meta.month]){var cm=S.meta.month;ms[cm]='p';Object.keys(S.docs||{}).forEach(function(c){var R=S.docs[c],t=bankMonthOf(R);var I=infoFor(c),r=rs[c]||(rs[c]={code:c,name:I.name,area:I.area,sup:supOfDh(I.distributor),m:{}});r.m[cm]=t})}
   Object.keys(rs).forEach(function(c){var r=rs[c];if(!r.sup||r.sup===NO_SUP){var I=infoFor(c);if(I.distributor)r.sup=supOfDh(I.distributor)}if(!r.area){r.area=infoFor(c).area}});
-  return {months:Object.keys(ms).sort(),src:ms,rows:Object.keys(rs).map(function(c){return rs[c]}),B:B};
+  Object.keys(rs).forEach(function(c){if(isClosedRssp(c.indexOf('name:')===0?'':c,rs[c].name))delete rs[c]});
+  /* people (RFO / Agent) month on month: only from site uploads, the Excel data bank has no person-level figures */
+  var P={},pm={},addBp=function(m,bp){Object.keys(bp||{}).forEach(function(id){var x=bp[id],p=P[id]||(P[id]={id:id,m:{},lm:''});p.m[m]={ga:x.ga||0,rep:x.rep||0,c:x.c||''};if(m>=p.lm){p.lm=m;p.n=x.n;p.r=x.r;p.c=x.c}})};
+  Object.keys(A).forEach(function(m){if(A[m].bp){pm[m]=A[m].full?'s':'p';addBp(m,A[m].bp)}});
+  if(S.meta&&S.meta.month&&S.meta.bps){var cm2=S.meta.month;pm[cm2]=+String(S.meta.asOf||'').slice(8,10)>=(S.meta.daysInMonth||31)?'s':'p';Object.keys(P).forEach(function(id){delete P[id].m[cm2]});addBp(cm2,bankBpOf(S.meta))}
+  var miss=(S.months||[]).filter(function(m){return !(A[m]&&A[m].bp)&&!(S.meta&&m===S.meta.month)});
+  return {months:Object.keys(ms).sort(),src:ms,rows:Object.keys(rs).map(function(c){return rs[c]}),B:B,ppl:{months:Object.keys(pm).sort(),src:pm,rows:Object.keys(P).map(function(id){return P[id]}),miss:miss}};
 }
 function viewBank(){
   if(!S.canEdit)return '<div class="panel empty"><h2>Admin only</h2></div>';
@@ -2497,66 +2806,124 @@ function viewBank(){
       S._bankCsv.push([r.name,r.sup,r.area].concat(vs.map(function(v){return v==null?'':v})).concat([st.a3==null?'':Math.round(st.a3),st.lm==null?'':st.lm,st.mx3==null?'':st.mx3,st.amax==null?'':st.amax,st.sug==null?'':st.sug]));
       return '<tr><td class="name">'+(S.docs[r.code]?'<button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button>':'<b>'+esc(r.name)+'</b>')+'<small>'+esc(r.agent||r.area||'')+'</small></td>'+vs.map(function(v){return '<td'+(v!=null&&mx?' style="background:rgba(46,156,244,'+(0.06+0.34*v/mx).toFixed(2)+')"':'')+'>'+fmtv(v)+'</td>'}).join('')+
         '<td>'+fmtv(st.a3==null?null:Math.round(st.a3))+'</td><td>'+fmtv(st.lm)+'</td><td>'+fmtv(st.mx3)+'</td><td>'+fmtv(st.amax)+'</td><td><b>'+fmtv(st.sug)+'</b></td></tr>'}).join('')}).join('')+'</tbody></table></div><p class="note">Darker cells = the RSSP’s stronger months. Helpers use completed months only: 3M avg and 3M max are the last three completed months; Suggested target = (3M avg + 3M max) ÷ 2, as in your sheet. Total GA = Agent GA + RFO GA for Excel months.</p></section>';
+  /* RFO and Agent month on month, tracked by RSSP: a replacement RFO or Agent carries on the same row, so a person who left never leaves gaps */
+  var PP=D.ppl,PK=K==='rep'?'rep':'ga',PL=PK==='rep'?'SIM replacement':'GA';S._bankPpl={};
+  /* person figures summed per RSSP and month: BA[month][code][role] = {ga, rep, who:{name:GA}} */
+  var BA={};PP.rows.forEach(function(p){Object.keys(p.m).forEach(function(m){var x=p.m[m],c=x.c||p.c;if(!c)return;var A2=((BA[m]=BA[m]||{})[c]=BA[m][c]||{}),o=A2[p.r]||(A2[p.r]={ga:0,rep:0,who:{},ids:{}});o.ga+=x.ga;o.rep+=x.rep;o.who[p.n]=(o.who[p.n]||0)+x.ga+x.rep;o.ids[p.n]=p.id})});
+  var srcOf=function(m){return D.src[m]||PP.src[m]},allM=Object.keys(Object.assign({},D.src,PP.src)).sort(),SM=allM.slice(span==='all'?0:-span);
+  var plab=function(m){return MON[+m.slice(5,7)-1]+"'"+m.slice(2,4)+(srcOf(m)==='p'?'*':'')};
+  var slotVal=function(r,m,role){var b=BA[m]&&BA[m][r.code]&&BA[m][r.code][role],x=r.m[m];
+    if(PK==='ga'){var v=x?(role==='RFO'?x.rfo:x.ag):null;return v!=null?v:(b?b.ga:null)}
+    if(b)return b.rep;var w=x?(role==='RFO'?x.rr:x.ra):null;return w!=null?w:null};
+  var bpMonths=Object.keys(BA).sort();
+  var who=function(r,role){/* the person(s) selling now = latest month with person data for this RSSP; earlier = anyone before who is not there now */
+    var ms=bpMonths.filter(function(m){return BA[m][r.code]&&BA[m][r.code][role]}),cur={},cid={},old={};if(!ms.length)return {cur:[],old:[],off:false};
+    var last=BA[ms[ms.length-1]][r.code][role];Object.keys(last.who).sort(function(a,b){return last.who[b]-last.who[a]}).forEach(function(n){cur[n]=1;cid[n]=last.ids[n]});
+    ms.slice(0,-1).reverse().forEach(function(m){Object.keys(BA[m][r.code][role].who).forEach(function(n){if(!cur[n])old[n]=1})});
+    var off=Object.keys(cid).every(function(n){var sf=staffFor(cid[n]);return sf&&!sf.a});
+    return {cur:Object.keys(cur),old:Object.keys(old),off:off}};
+  var pplSec=function(role){
+    var MS2=SM.filter(function(m){return R.some(function(r){return slotVal(r,m,role)!=null})}),full=MS2.filter(function(m){return srcOf(m)!=='p'});
+    var head='<section class="section"><div class="sechead"><h2>'+role+' month on month</h2>'+(MS2.length?'<button class="btn" data-bankx="'+role+'" style="padding:6px 12px">Excel</button>':'')+'</div>';
+    if(!MS2.length)return head+'<div class="panel empty"><p class="note">No '+role+' '+PL+' figures in these months yet.</p></div></section>';
+    var st=function(r){var a=full.map(function(m){return slotVal(r,m,role)}).filter(function(x){return x!=null}),l3=a.slice(-3),a3=l3.length?l3.reduce(function(s2,b){return s2+b},0)/l3.length:null,m3=l3.length?Math.max.apply(null,l3):null,al=allM.filter(function(m){return srcOf(m)!=='p'}).map(function(m){return slotVal(r,m,role)}).filter(function(x){return x!=null});return {a3:a3,m3:m3,lm:a.length?a[a.length-1]:null,amax:al.length?Math.max.apply(null,al):null,sug:a3==null?null:Math.round((a3+m3)/2)}};
+    var X={k:PK,head:['RSSP','Current '+role,'Earlier '+role,'SUP','Area'].concat(MS2.map(plab)).concat(['3M avg','LM','3M max','Best month','Suggested (3M avg + max)/2']),rows:[]},nR=0;
+    var body=Object.keys(sups).sort().map(function(k){var L=sups[k].filter(function(r){return MS2.some(function(m){return slotVal(r,m,role)!=null})});if(!L.length)return '';nR+=L.length;
+      return '<tr class="subhead"><td colspan="'+(MS2.length+6)+'" style="position:sticky;left:0">'+esc(k)+' · '+L.length+' RSSPs</td></tr>'+L.map(function(r){var vs=MS2.map(function(m){return slotVal(r,m,role)}),mx=Math.max.apply(null,vs.filter(function(y){return y!=null}).concat([1])),s2=st(r),W=who(r,role);
+        X.rows.push([r.name,W.cur.join(' + '),W.old.join(', '),r.sup,r.area].concat(vs.map(function(y){return y==null?'':y})).concat([s2.a3==null?'':Math.round(s2.a3),s2.lm==null?'':s2.lm,s2.m3==null?'':s2.m3,s2.amax==null?'':s2.amax,s2.sug==null?'':s2.sug]));
+        var sub=(W.cur.length?esc(W.cur.join(' + ')):'')+(W.off?' · <span class="bad">inactive</span>':'')+(W.old.length?' <span style="opacity:.7">· earlier: '+esc(W.old.join(', '))+'</span>':'');
+        var di=X.rows.length-1,lv=vs.filter(function(y){return y!=null}),lt=lv.length?lv[lv.length-1]:null;return '<tr data-i="'+di+'"'+tfK(['sup_'+tfKey(k),W.off&&'off',W.old.length&&'repl',lt===0&&'zlast',s2.a3!=null&&lt!=null&&lt<s2.a3&&'drop',s2.a3!=null&&lt!=null&&lt>=s2.a3&&'upa'])+'><td class="name">'+(S.docs[r.code]?'<button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button>':'<b>'+esc(r.name)+'</b>')+'<small>'+(sub||esc(r.area||''))+'</small></td>'+vs.map(function(y){return '<td'+(y!=null&&mx?' style="background:rgba(46,156,244,'+(0.06+0.34*y/mx).toFixed(2)+')"':'')+'>'+(y==null?'–':fmt(y))+'</td>'}).join('')+
+          '<td>'+fmtv(s2.a3==null?null:Math.round(s2.a3))+'</td><td>'+fmtv(s2.lm)+'</td><td>'+fmtv(s2.m3)+'</td><td>'+fmtv(s2.amax)+'</td><td><b>'+fmtv(s2.sug)+'</b></td></tr>'}).join('')}).join('');
+    var tots=MS2.map(function(m){var t=0;R.forEach(function(r){t+=slotVal(r,m,role)||0});return t}),cnt=MS2.map(function(m){return R.filter(function(r){return slotVal(r,m,role)>0}).length});
+    S._bankPpl[role]=X;tfReg('bank'+role,X,'rows');
+    return head+tfBar('bank'+role,Object.keys(sups).sort().map(function(k){return ['sup_'+tfKey(k),'SUP: '+k]}).concat([['zlast','0 in the latest month'],['drop','Latest month below 3M avg'],['upa','Latest month at or above 3M avg'],['repl','Person replaced (has earlier '+role+')'],['off','Current '+role+' inactive']]),'Search RSSP or '+role+' name')+'<div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RSSP · '+role+'</th>'+MS2.map(function(m){return '<th>'+plab(m)+'</th>'}).join('')+'<th>3M avg</th><th>LM</th><th>3M max</th><th>Best month</th><th>Suggested target</th></tr></thead><tbody id="tf_bank'+role+'">'+body+
+      '<tr class="tot"><td class="name"><b>Total '+role+' '+PL+'</b></td>'+tots.map(function(t){return '<td><b>'+fmt(t)+'</b></td>'}).join('')+'<td colspan="5"></td></tr>'+
+      '<tr class="tot"><td class="name"><b>RSSPs where the '+role+' sold</b></td>'+cnt.map(function(c){return '<td>'+fmt(c)+'</td>'}).join('')+'<td colspan="5"></td></tr></tbody></table></div></section>'};
+  if(K==='wms'||K==='c2s')return h;
+  h+=PP.miss.length?'<section class="section"><div class="panel"><p class="note" style="margin:0 0 8px">'+PP.miss.length+' uploaded month'+(PP.miss.length>1?'s are':' is')+' not in the RFO and Agent history yet ('+PP.miss.map(mlabel).join(', ')+'). One tap reads them from the saved uploads.</p><button class="btn" id="bankBpFill">Add uploaded months</button> <span id="bankBpSt" class="status"></span></div></section>':'<span id="bankBpSt" class="status"></span>';
+  if(K!=='ag')h+=pplSec('RFO');
+  if(K!=='rfo')h+=pplSec('Agent');
+  h+='<p class="note">RFO and Agent tables are tracked by RSSP: each row is the RSSP’s '+(PL==='GA'?'RFO GA or Agent GA':'RFO or Agent SIM replacement')+' month by month, whoever held the post, so a replacement carries on the same row and a person who left never breaks the history or the helpers. Under the RSSP: the current RFO or Agent, and anyone earlier. GA goes back to your Excel months; SIM replacement per RFO and Agent starts from months uploaded to this site.</p>';
   return h;
 }
 /* ---------- Phase 6: DCM KPI dashboard (admin only) ----------
-   1 RSSP GA vs HQ target · 2 FWA vs HQ target (both scored on pace vs time gone)
-   3 Super Bike: every bike must run >=3 KM on 20 days of the month (share of bikes on track)
-   4 RFO: 90% of RFOs must sell >=1 GA on 85% of working days; a new joiner this month needs 5 such days */
-var DCM_DEF={w:{ga:20,fwa:20,bike:20,rfo:20,agent:20,gift:20,rsspT:20},rsspN:18,agPct:.9,bikeDays:20,rfoWD:23,rfoDayShare:.85,rfoPct:.9,njDays:5,cap:1.2};
-function dcmCfg(){var c=(S.master&&S.master.dcm)||{},w=c.w||{},d=DCM_DEF.w,g=function(k){return +(w[k]!=null?w[k]:d[k])};return {man:c.man||{},rsspN:+(c.rsspN||DCM_DEF.rsspN),w:{ga:g('ga'),fwa:g('fwa'),bike:g('bike'),rfo:g('rfo'),agent:g('agent'),gift:g('gift'),rsspT:g('rsspT')},bikeDays:+(c.bikeDays||DCM_DEF.bikeDays),rfoWD:+(c.rfoWD||DCM_DEF.rfoWD),rfoDayShare:DCM_DEF.rfoDayShare,rfoPct:DCM_DEF.rfoPct,njDays:DCM_DEF.njDays,cap:DCM_DEF.cap}}
+   Points follow HQ's "DCM RSSP Monthly Incentive Calculation" file (loaded 24 Nov 2026):
+   each KPI has max points; below 80% achievement it scores 0; at 80% it scores half; it rises in a straight line to full points at 100% and stops there.
+   RFO 10 · Agent 10 · GA 25 · Dhonnobad card 15 · FWA 20 · Super Bike 20 = 100.
+   Gates: GA scores 0 unless 60% of RSSPs reach their own GA target; FWA scores 0 unless 90% of RSSPs sold FWA and FWA achievement is 90% or more.
+   Total points pick the payout slab (MODALITY sheet); payout = slab × the DCM incentive amount (Target +).
+   Mid-month, target KPIs use month-end pace (achievement ÷ time gone) and people KPIs use who is on track, so at month end it equals HQ's sheet. */
+var DCM_DEF={w:{ga:25,fwa:20,bike:20,rfo:10,agent:10,gift:15},faultMax:10,wmsRegion:'Chandpur',minAch:.8,gaGate:.6,fwaPart:.9,fwaMin:.9,prodPct:.9,rfoShare:.85,njDays:5,njTenure:31,bikeDays:20,rfoWD:23,incAmt:50000};
+function dcmCfg(){var c=(S.master&&S.master.dcm)||{},w=c.w||{},d=DCM_DEF.w,g=function(k){return +(w[k]!=null?w[k]:d[k])};return {man:c.man||{},w:{ga:g('ga'),fwa:g('fwa'),bike:g('bike'),rfo:g('rfo'),agent:g('agent'),gift:g('gift')},bikeDays:+(c.bikeDays||DCM_DEF.bikeDays),rfoWD:+(c.rfoWD||DCM_DEF.rfoWD),njDays:DCM_DEF.njDays,incAmt:+(c.incAmt||DCM_DEF.incAmt)}}
+/* HQ point rule for one KPI: 0 under 80%; M/2 at 80%; + (M/2)/20 points for each 1% above 80%; at most M */
+function dcmPt(M,a){if(a==null||!M)return a==null?null:0;if(a<DCM_DEF.minAch)return 0;return Math.min(M,M/2+(a-DCM_DEF.minAch)*100*(M/2)/((1-DCM_DEF.minAch)*100))}
+/* HQ payout slab (MODALITY sheet) */
+var DCM_SLABS=[[0,'Below 75',0],[75,'75 to 79.99',.6],[80,'80 to 84.99',.75],[85,'85 to 89.99',.85],[90,'90 to 90.99',.9],[91,'91 and up: +1% per point',.91],[99.99,'99.99 and up',1]];
+function dcmSlab(t){if(t<75)return 0;if(t<80)return .6;if(t<85)return .75;if(t<90)return .85;if(t>=99.99)return 1;return Math.min(1,.9+Math.floor(t-90+1e-9)*.01)}
 function viewDcm(rows,f,cal){
   if(!S.canEdit)return '<div class="panel empty"><h2>Admin only</h2><p class="note">Sign in as admin to see the DCM KPI dashboard.</p></div>';
   var C=dcmCfg(),tg=cal.tg,inA=function(a){return S.area==='All'||a===S.area},R=f;
-  var pc=function(v){return v==null?'–':pct(v)},col=function(p){return p==null?'':p>=1?'g':p>=.85?'a':'r'},capd=function(v){return v==null?null:Math.min(v,C.cap)};
+  var pc=function(v){return v==null?'–':pct(v)},col=function(p){return p==null?'':p>=1?'g':p>=DCM_DEF.minAch?'a':'r'},pf=function(v){return v==null?'–':(Math.round(v*10)/10).toFixed(1)};
+  var dimM=cal.dim,mEnd=S.meta.month+'-'+(dimM<10?'0':'')+dimM;
+  /* RSSPs vs their own GA target (the GA gate: 60% of RSSPs must reach it) */
+  var RT=R.filter(function(r){return r.tgt}).map(function(r){var a=r.ga/r.tgt,p=a/tg,proj=r.ga/cal.elapsed*cal.dim,st=a>=1?'met':p>=1?'track':proj>=r.tgt*.95?'close':'behind';return {r:r,a:a,p:p,proj:proj,st:st,need:Math.max(0,r.tgt-r.ga)/Math.max(1,cal.remaining)}});
+  var rtOn=RT.filter(function(x){return x.st==='met'||x.st==='track'}).length,rtMet=RT.filter(function(x){return x.st==='met'}).length,rtGoal=Math.ceil(DCM_DEF.gaGate*R.length),gaShare=R.length?rtOn/R.length:0;
   /* 1. RSSP GA */
   var gaT=R.reduce(function(a,r){return a+(r.tgt||0)},0),ga=R.reduce(function(a,r){return a+r.ga},0),lm=R.some(function(r){return r.lmGa!=null})?R.reduce(function(a,r){return a+(r.lmGa||0)},0):null;
-  var needGa=gaT?Math.max(0,gaT-ga)/Math.max(1,cal.remaining):0;
-  var K1={k:'ga',name:'RSSP GA',p:gaT?capd(ga/gaT/tg):null,big:fmt(ga)+(gaT?'<span class="kd"> / '+fmt(gaT)+'</span>':''),sub:gaT?'Achieved '+pct(ga/gaT):'No HQ target',
-    tgtTxt:gaT?fmt(gaT)+' GA':'–',actTxt:fmt(ga)+' GA',achTxt:gaT?pct(ga/gaT):'–',needTxt:gaT?fmt(Math.ceil(needGa))+' GA a day':'–',projTxt:fmt(Math.round(ga/cal.elapsed*cal.dim))+' GA',rule:'HQ Total GA target · scored on pace vs time gone',lm:lm,act:ga};
+  var needGa=gaT?Math.max(0,gaT-ga)/Math.max(1,cal.remaining):0,gaA=gaT?ga/gaT/tg:null,gaGateOk=gaShare>=DCM_DEF.gaGate;
+  var gaClose=RT.filter(function(x){return x.st==='close'}).sort(function(a,b){return b.p-a.p});
+  var K1={k:'ga',name:'RSSP GA',a:gaA,pts:gaA==null?null:(gaGateOk?dcmPt(C.w.ga,gaA):0),ifGate:gaA==null||gaGateOk?null:dcmPt(C.w.ga,gaA),gate:gaGateOk||!gaT?'':'Gate missed: '+rtOn+' of '+R.length+' RSSPs on pace for their own target, need '+rtGoal+' (60%) · '+(rtGoal-rtOn)+' more'+(gaClose.length?' · closest: '+gaClose.slice(0,3).map(function(x){return x.r.name+' '+pct(x.p)}).join(', '):''),
+    tgtTxt:gaT?fmt(gaT)+' GA':'No HQ target',actTxt:fmt(ga)+' GA',achTxt:gaT?pct(ga/gaT):'–',needTxt:gaT?fmt(Math.ceil(needGa))+' GA a day':'–',projTxt:fmt(Math.round(ga/cal.elapsed*cal.dim))+' GA',rule:'Pace: MTD ÷ target ÷ time gone · gate: 60% of RSSPs on pace for their own target ('+rtOn+' of '+R.length+')',lm:lm,act:ga};
   /* 2. FWA */
   var fT=R.reduce(function(a,r){return a+(r.wifiT||0)},0),fw=R.reduce(function(a,r){return a+r.wifi},0),flm=R.some(function(r){return r.lmWifi!=null})?R.reduce(function(a,r){return a+(r.lmWifi||0)},0):null;
-  var K2={k:'fwa',name:'FWA sales',p:fT?capd(fw/fT/tg):null,big:fmt(fw)+(fT?'<span class="kd"> / '+fmt(fT)+'</span>':''),sub:fT?'Achieved '+pct(fw/fT):'No HQ target',
-    tgtTxt:fT?fmt(fT)+' FWA':'–',actTxt:fmt(fw)+' FWA',achTxt:fT?pct(fw/fT):'–',needTxt:fT?fmt(Math.ceil(Math.max(0,fT-fw)/Math.max(1,cal.remaining)))+' a day':'–',projTxt:fmt(Math.round(fw/cal.elapsed*cal.dim))+' FWA',rule:'HQ FWA target · scored on pace vs time gone',lm:flm,act:fw};
+  var fPart=R.length?R.filter(function(r){return r.wifi>0}).length/R.length:0,fA=fT?fw/fT/tg:null,fGate=!fT?'':fPart<DCM_DEF.fwaPart?'Gate missed: '+R.filter(function(r){return r.wifi>0}).length+' of '+R.length+' RSSPs sold FWA (need 90%)':fA!=null&&fA<DCM_DEF.fwaMin?'Gate missed: FWA under 90% of target':'';
+  var K2={k:'fwa',name:'FWA sales',a:fA,pts:fA==null?null:(fGate?0:dcmPt(C.w.fwa,fA)),gate:fGate,
+    tgtTxt:fT?fmt(fT)+' FWA':'No HQ target',actTxt:fmt(fw)+' FWA',achTxt:fT?pct(fw/fT):'–',needTxt:fT?fmt(Math.ceil(Math.max(0,fT-fw)/Math.max(1,cal.remaining)))+' a day':'–',projTxt:fmt(Math.round(fw/cal.elapsed*cal.dim))+' FWA',rule:'Gates: 90% of RSSPs sell FWA ('+pct(fPart)+') and FWA ≥90% of target',lm:flm,act:fw};
   /* 3. Super Bike: >=3 KM on 20 days */
   var BK=[],bDates=[],bWD=0,bWDall=0,bRem=0;
   try{var br=bikeRows();if(br){bDates=bikeDates();var bm=S.bike.data.month||bDates[0].slice(0,7),dimB=new Date(+bm.slice(0,4),+bm.slice(5,7),0).getDate();
     bWD=bDates.filter(function(d){return !isOffDay(d)}).length;for(var i=1;i<=dimB;i++){var dd=bm+'-'+(i<10?'0':'')+i;if(!isOffDay(dd))bWDall++}bRem=Math.max(0,bWDall-bWD);var bRemAll=Math.max(0,dimB-bDates.length);
     var need=Math.floor(C.bikeDays*bWD/Math.max(1,bWDall));
-    BK=br.filter(function(b){return inA(b.area)}).map(function(b){/* any day counts, Fridays included, unless the bike is marked faulty that day */var fri=0,ok=(b.km||[]).reduce(function(a,v,i){var g=v>=BIKE_MIN&&b.st[i]!=='fault';if(g&&b.st[i]==='off')fri++;return a+(g?1:0)},0),st=ok>=C.bikeDays?'met':ok>=need?'track':ok+bRemAll>=C.bikeDays?'behind':'lost';return {b:b,ok:ok,fri:fri,st:st,sup:supOfDh(b.dh,ROBI2RDMS[String((S.bike.map.bikes[b.id]||{}).dhCode||'')]),gap:Math.max(0,C.bikeDays-ok)}})}}catch(e){}
-  var bOn=BK.filter(function(x){return x.st==='met'||x.st==='track'}).length,bLost=BK.filter(function(x){return x.st==='lost'}).length,bNeed=Math.floor(C.bikeDays*bWD/Math.max(1,bWDall));
-  var K3={k:'bike',name:'Super Bike productivity',p:BK.length?capd(bOn/BK.length):null,big:bOn+'<span class="kd"> / '+BK.length+' bikes</span>',sub:'On track for '+C.bikeDays+' days at ≥3 KM'+(bLost?' · '+bLost+' can’t reach it':''),
-    tgtTxt:'Every bike '+C.bikeDays+' days ≥3 KM',actTxt:bOn+' of '+BK.length+' on track',achTxt:BK.length?pct(bOn/BK.length):'–',needTxt:bNeed+' good days by now ('+bWD+' of '+bWDall+' working days)',projTxt:BK.filter(function(x){return x.st!=='lost'}).length+' can still reach 20',rule:'≥3 KM on '+C.bikeDays+' days each · target 100% of bikes'};
-  /* 4. RFO: >=1 GA on 85% of working days; new joiner this month 5 days */
-  var wdE=Math.min(C.rfoWD,Math.round(C.rfoWD*cal.elapsed/cal.dim)),wdR=Math.max(0,C.rfoWD-wdE),reqFull=Math.ceil(C.rfoWD*C.rfoDayShare),reqNow=Math.ceil(wdE*C.rfoDayShare);
-  var mStart=S.meta.month+'-01',RF=computeBps(cal).filter(function(b){return b.role==='RFO'&&!(b.sf&&!b.sf.a)}).map(function(b){var nj=!!(b.join&&b.join>=mStart),req=nj?C.njDays:reqFull,
-      reqN=nj?Math.min(C.njDays,Math.ceil(Math.max(0,daysBetween(b.join,cal.end))*C.rfoDayShare*C.rfoWD/cal.dim)):reqNow,d=b.active,st=d>=req?'met':d>=reqN?'track':d+wdR>=req?'behind':'lost';
+    BK=br.filter(function(b){return inA(b.area)}).map(function(b){/* any day counts, Fridays included, unless the bike is marked faulty that day */var fri=0,ok=(b.km||[]).reduce(function(a,v,i){var g=v>=BIKE_MIN&&b.st[i]!=='fault';if(g&&b.st[i]==='off')fri++;return a+(g?1:0)},0),st=ok>=C.bikeDays?'met':ok>=need?'track':ok+bRemAll>=C.bikeDays?'behind':'lost';var fd=(b.st||[]).filter(function(x){return x==='fault'}).length;return {b:b,ok:ok,fri:fri,fd:fd,st:fd>DCM_DEF.faultMax?'faulty':st,sup:supOfDh(b.dh,ROBI2RDMS[String((S.bike.map.bikes[b.id]||{}).dhCode||'')]),gap:Math.max(0,C.bikeDays-ok)}})}}catch(e){}
+  /* functional bikes only: a bike faulty for more than 10 days this month is shown as faulty and left out; a bike faulty 10 days or less still counts */
+  var BKF=BK.filter(function(x){return x.st==='faulty'});BK=BK.filter(function(x){return x.st!=='faulty'});
+  var bOn=BK.filter(function(x){return x.st==='met'||x.st==='track'}).length,bLost=BK.filter(function(x){return x.st==='lost'}).length,bNeed=Math.floor(C.bikeDays*bWD/Math.max(1,bWDall)),bA=BK.length?bOn/BK.length:null;
+  var K3={k:'bike',name:'Super Bike productivity',a:bA,pts:dcmPt(C.w.bike,bA),gate:'',
+    tgtTxt:BK.length+' functional bikes'+(BKF.length?' ('+BKF.length+' faulty >'+DCM_DEF.faultMax+' days left out)':''),actTxt:bOn+' of '+BK.length+' on track',achTxt:BK.length?pct(bA):'–',needTxt:bNeed+' good days by now ('+bWD+' of '+bWDall+' working days)',projTxt:BK.filter(function(x){return x.st!=='lost'}).length+' can still reach '+C.bikeDays,rule:'Functional bikes at ≥3 KM on '+C.bikeDays+' days · faulty over '+DCM_DEF.faultMax+' days left out'};
+  /* 4. RFO (DCM KPI rule): 90% of RFOs with daily Face Match and ≥1 GA on 85% of working days; a new RFO (under 31 days tenure) needs 5 days. Face Match is not in the Activation file, so GA days are counted. */
+  var wdE=Math.min(C.rfoWD,Math.round(C.rfoWD*cal.elapsed/cal.dim)),wdR=Math.max(0,C.rfoWD-wdE),reqFull=Math.ceil(C.rfoWD*DCM_DEF.rfoShare),reqNow=Math.ceil(reqFull*wdE/C.rfoWD);
+  var RF=computeBps(cal).filter(function(b){return b.role==='RFO'&&!(b.sf&&!b.sf.a)}).map(function(b){var ten=b.join?daysBetween(b.join,mEnd):999,nj=ten<DCM_DEF.njTenure,req=nj?C.njDays:reqFull,
+      reqN=nj?Math.min(C.njDays,Math.ceil(C.njDays*Math.max(0,daysBetween(b.join,cal.end)+1)/Math.max(1,ten+1))):reqNow,d=b.active,st=d>=req?'met':d>=reqN?'track':d+wdR>=req?'behind':'lost';
       var r=R.filter(function(x){return x.code===b.code})[0];return {b:b,nj:nj,req:req,reqN:reqN,d:d,st:st,sup:r?supOfDh(r.distributor):NO_SUP}});
-  var rOn=RF.filter(function(x){return x.st==='met'||x.st==='track'}).length,rShare=RF.length?rOn/RF.length:null;
-  var K4={k:'rfo',name:'RFO productivity',p:rShare==null?null:capd(rShare/C.rfoPct),big:rOn+'<span class="kd"> / '+RF.length+' RFOs</span>',sub:'On track · '+pc(rShare)+' vs '+pct(C.rfoPct)+' needed',
-    tgtTxt:pct(C.rfoPct)+' of RFOs: 1 GA on '+reqFull+' of '+C.rfoWD+' days',actTxt:rOn+' of '+RF.length+' on track ('+pc(rShare)+')',achTxt:pc(rShare),needTxt:reqNow+' selling days by now ('+wdE+' of '+C.rfoWD+' working days)',projTxt:RF.filter(function(x){return x.st!=='lost'}).length+' can still qualify',rule:'New joiners this month need '+C.njDays+' selling days'};
-  /* 5 & 6: manual KPIs typed from the Excel tracker (WMS footfall and gift card data are not uploaded yet) */
-  var MN=C.man[S.meta.month]||{},agAll=computeBps(cal).filter(function(b){return b.role==='Agent'&&!(b.sf&&!b.sf.a)}).length,agN=+(MN.agN||agAll),agT=+(MN.agT||DCM_DEF.agPct*100)/100,agQ=MN.agQ==null||MN.agQ===''?null:+MN.agQ;
-  var K5={k:'agent',man:1,name:'Agent productivity',p:agQ==null||!agN?null:capd(agQ/agN/agT),big:agQ==null?'<span class="kd">Not entered</span>':agQ+'<span class="kd"> / '+agN+' Agents</span>',sub:agQ==null?'Type it in below from your Excel':'Qualified or on track · '+pct(agQ/agN)+' vs '+pct(agT)+' needed',
-    tgtTxt:pct(agT)+' of Agents: 1 WMS token on '+C.rfoWD+' days',actTxt:agQ==null?'Not entered':agQ+' of '+agN+' Agents',achTxt:agQ==null||!agN?'–':pct(agQ/agN),needTxt:'New joiners this month: '+C.njDays+' days',projTxt:MN.at?'Entered '+dlabel(MN.at.slice(0,10)):'From your Excel',rule:'Manual entry · WMS footfall'};
-  var gT=R.reduce(function(a,r){return a+((r.hq&&r.hq.redeem)||0)},0),gA=MN.gift==null||MN.gift===''?null:+MN.gift;
-  var K6={k:'gift',man:1,name:'Gift card redemption',p:gA==null||!gT?null:capd(gA/gT/tg),big:gA==null?'<span class="kd">Not entered</span>':fmt(gA)+(gT?'<span class="kd"> / '+fmt(gT)+'</span>':''),sub:gA==null?'Type it in below from your Excel':(gT?'Achieved '+pct(gA/gT):'No HQ target'),
-    tgtTxt:gT?fmt(gT)+' (HQ Dhonnobad card)':'–',actTxt:gA==null?'Not entered':fmt(gA)+' redeemed',achTxt:gA==null||!gT?'–':pct(gA/gT),needTxt:gA==null||!gT?'–':fmt(Math.ceil(Math.max(0,gT-gA)/Math.max(1,cal.remaining)))+' a day',projTxt:gA==null?'–':fmt(Math.round(gA/cal.elapsed*cal.dim))+' at this rate',rule:'Manual entry · scored on pace vs time gone'};
-  /* 7. RSSPs achieving their own GA target (goal: C.rsspN RSSPs) */
-  var RT=R.filter(function(r){return r.tgt}).map(function(r){var a=r.ga/r.tgt,p=a/tg,proj=r.ga/cal.elapsed*cal.dim,st=a>=1?'met':p>=1?'track':proj>=r.tgt*.95?'close':'behind';return {r:r,a:a,p:p,proj:proj,st:st,need:Math.max(0,r.tgt-r.ga)/Math.max(1,cal.remaining)}});
-  var rtOn=RT.filter(function(x){return x.st==='met'||x.st==='track'}).length,rtMet=RT.filter(function(x){return x.st==='met'}).length,rtGoal=S.area==='All'?C.rsspN:Math.max(1,Math.round(C.rsspN*R.length/Math.max(1,rows.length)));
-  var K7={k:'rsspT',name:'RSSPs on GA target',p:RT.length?capd(rtOn/rtGoal):null,big:rtOn+'<span class="kd"> / '+rtGoal+' needed</span>',sub:RT.length?rtMet+' already achieved · '+(rtOn-rtMet)+' on pace · of '+RT.length+' RSSPs':'No HQ targets loaded',
-    tgtTxt:rtGoal+' RSSPs at 100% of their GA target',actTxt:rtOn+' on pace or achieved',achTxt:RT.length?pct(rtOn/rtGoal):'–',needTxt:RT.filter(function(x){return x.st==='close'}).length+' close (projected ≥95%)',projTxt:RT.filter(function(x){return x.proj>=x.r.tgt}).length+' projected to achieve',rule:'Each RSSP vs its own HQ Total GA target'};
-  var KS=[K1,K2,K3,K4,K5,K6,K7],wSum=KS.reduce(function(a,k){return a+(k.p!=null?C.w[k.k]:0)},0)||1,wTot=KS.reduce(function(a,k){return a+C.w[k.k]},0)||1,wp=function(k){return Math.round(C.w[k]/wTot*100)},score=KS.reduce(function(a,k){return a+(k.p!=null?k.p*C.w[k.k]:0)},0)/wSum*100;
+  /* one RFO per RSSP, as in HQ's sheet: an RSSP that changed RFO this month keeps the one with more productive days; an RSSP with no RFO counts as not productive */
+  var stR={met:3,track:2,behind:1,lost:0};RF=R.map(function(r){var c=RF.filter(function(x){return x.b.code===r.code}).sort(function(a,b){return stR[b.st]-stR[a.st]||b.d-a.d});
+    if(c.length){var x=c[0];x.more=c.length-1;return x}return {b:{name:'No RFO this month',rssp:r.name,aon:null,join:'',ga:0,code:r.code},nj:false,req:reqFull,reqN:reqNow,d:0,st:'lost',none:1,sup:supOfDh(r.distributor)}});
+  var rOn=RF.filter(function(x){return x.st==='met'||x.st==='track'}).length,rTgt=Math.round(RF.length*DCM_DEF.prodPct),rA=rTgt?rOn/rTgt:null;
+  var K4={k:'rfo',name:'RFO productivity',a:rA,pts:dcmPt(C.w.rfo,rA),gate:'',
+    tgtTxt:rTgt+' RFOs (90% of '+RF.length+' RSSPs)',actTxt:rOn+' on track',achTxt:rA==null?'–':pct(rA),needTxt:reqNow+' selling days by now ('+wdE+' of '+C.rfoWD+' working days)',projTxt:RF.filter(function(x){return x.st!=='lost'}).length+' can still qualify',rule:'Face Match and ≥1 GA on 85% of working days ('+reqFull+' of '+C.rfoWD+') · new RFO: '+C.njDays+' days'};
+  /* 5 & 6: manual KPIs typed from the Excel tracker (WMS/QMS and Dhonnobad card data are not uploaded yet) */
+  var AW=dcmAgentWms(R,cal,C);
+  var MN=C.man[S.meta.month]||{},agAll=computeBps(cal).filter(function(b){return b.role==='Agent'&&!(b.sf&&!b.sf.a)}).length,agN=+(MN.agN||agAll),agQ=MN.agQ==null||MN.agQ===''?null:+MN.agQ,agTg=Math.round(agN*DCM_DEF.prodPct),agA=agQ==null||!agTg?null:agQ/agTg;
+  if(AW){agN=AW.n;agQ=AW.on;agTg=Math.round(agN*DCM_DEF.prodPct);agA=agTg?agQ/agTg:null}
+  var K5={k:'agent',man:AW?0:1,name:'Agent productivity',a:agA,pts:agA==null?null:dcmPt(C.w.agent,agA),gate:'',
+    tgtTxt:agTg+' Agents (90% of '+agN+')',actTxt:agQ==null?'Not entered':agQ+(AW?' on track':' productive'),achTxt:agA==null?'–':pct(agA),needTxt:AW?AW.reqNow+' token days by now ('+AW.wdE+' of '+AW.need+' working days) · full month '+AW.need:'QMS on 23 days · under 31 days tenure: present 1 day',projTxt:AW?AW.L.filter(function(x){return x.st!=='lost'}).length+' can still qualify':MN.at?'Entered '+dlabel(MN.at.slice(0,10)):'From your Excel',rule:AW?'WMS report to '+dlabel(AW.W.to)+' · tokens on '+AW.need+' days':'Manual entry · QMS days'};
+  var gT=R.reduce(function(a,r){return a+((r.hq&&r.hq.redeem)||0)},0),gA=MN.gift==null||MN.gift===''?null:+MN.gift,gAch=gA==null||!gT?null:Math.round(gA/gT/tg*100)/100;
+  var K6={k:'gift',man:1,name:'Dhonnobad card redemption',a:gAch,pts:gAch==null?null:dcmPt(C.w.gift,gAch),gate:'',
+    tgtTxt:gT?fmt(gT)+' cards':'No HQ target',actTxt:gA==null?'Not entered':fmt(gA)+' redeemed',achTxt:gA==null||!gT?'–':pct(gA/gT),needTxt:gA==null||!gT?'–':fmt(Math.ceil(Math.max(0,gT-gA)/Math.max(1,cal.remaining)))+' a day',projTxt:gA==null?'–':fmt(Math.round(gA/cal.elapsed*cal.dim))+' at this rate',rule:'Manual entry'};
+  var KS=[K1,K2,K3,K4,K5,K6],maxT=KS.reduce(function(a,k){return a+C.w[k.k]},0),score=KS.reduce(function(a,k){return a+(k.pts||0)},0),slab=dcmSlab(score),pay=slab*C.incAmt,miss=KS.filter(function(k){return k.pts==null});
   var where=S.area==='All'?'Chandpur Region':S.area+' area',asof=dlabel(cal.end)+' '+cal.end.slice(0,4);
+  var ptsCol=function(k){var M=C.w[k.k];return k.pts==null?'':k.pts>=M?'g':k.pts>0?'a':'r'};
   var h=waButton()+'<section class="section"><div class="kpis">'+
-    kpi('DCM KPI score',Math.round(score)+'<span class="kd"> pts</span>','100 = every KPI on target · max '+Math.round(C.cap*100))+
-    KS.map(function(k){return kpi(esc(k.name)+' · '+wp(k.k)+'%',k.big,k.sub+(k.p!=null?' · <span class="gac '+col(k.p)+'">'+pct(k.p)+'</span>':'')+(k.lm!=null?grBadge(k.act,k.lm):''),k.p==null?'info':{g:'good',a:'warn',r:'bad'}[col(k.p)])}).join('')+'</div></section>';
-  h+='<section class="section"><div class="sechead"><h2>KPI scorecard</h2><span class="note">'+cal.elapsed+' of '+cal.dim+' days · '+pct(tg)+' time gone</span></div><div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">KPI</th><th>Weight</th><th class="l">Target</th><th class="l">MTD</th><th>Achieved</th><th>Score</th><th class="l">Needed</th><th class="l">Outlook</th></tr></thead><tbody>'+
-    KS.map(function(k){return '<tr><td class="name"><b>'+esc(k.name)+'</b><small>'+esc(k.rule)+'</small></td><td>'+wp(k.k)+'%</td><td class="l">'+esc(k.tgtTxt)+'</td><td class="l"><b>'+esc(k.actTxt)+'</b></td><td>'+k.achTxt+'</td><td><b>'+(k.p==null?'–':(k.p*C.w[k.k]/wSum*100).toFixed(1))+'</b></td><td class="l">'+esc(k.needTxt)+'</td><td class="l">'+esc(k.projTxt)+'</td></tr>'}).join('')+
-    '<tr class="tot"><td class="name"><b>DCM score</b></td><td>100%</td><td></td><td></td><td></td><td><b>'+Math.round(score)+'</b></td><td></td><td></td></tr></tbody></table></div><p class="note">RSSP GA and FWA: achievement ÷ time gone. Super Bike: share of bikes on track for '+C.bikeDays+' days at ≥3 KM (target 100%). RFO: share of RFOs on track ÷ '+pct(C.rfoPct)+'. Each KPI is capped at '+Math.round(C.cap*100)+'%; a KPI with no target is left out.</p></section>';
-  h+='<section class="section"><div class="sechead"><h2>RSSP GA by day</h2><span class="note">'+(gaT?'Red line: '+fmt(Math.ceil(needGa))+' a day needed for the rest of the month':'')+'</span></div><div class="panel"><div class="chart" id="dcmGa"></div></div></section>';
-  chartJobs.push(function(){var el=$('dcmGa');if(!el)return;barChart(el,cal.dates.map(function(d,i){var v=R.reduce(function(a,r){var x=r.daily[i];return a+(x?x.robi+x.airtel:0)},0);return {label:String(+d.slice(8)),segs:[{v:v,cls:'bar-sky'}],tip:'<b>'+dlabel(d)+'</b><br>'+fmt(v)+' GA'}}),{labels:true,h:220,ref:gaT?{v:Math.ceil(needGa),label:'Need'}:null,aria:'RSSP GA by day'})});
+    kpi('DCM points',pf(score)+'<span class="kd"> / '+maxT+'</span>',miss.length?miss.map(function(k){return k.name+(k.man?' not entered':' (no HQ target)')}).join(', ')+': counted as 0':'HQ point formula · month-end pace',score>=90?'good':score>=75?'warn':'bad')+
+    kpi('Payout slab',pct(slab),slab?'Incentive ৳ '+Math.round(pay).toLocaleString('en-US')+' of ৳ '+C.incAmt.toLocaleString('en-US'):'Below 75 points: no payout',slab>=.9?'good':slab?'warn':'bad')+
+    KS.map(function(k){var M=C.w[k.k];return kpi(esc(k.name)+' · '+M+' pts',k.pts==null?'<span class="kd">'+(k.man?'Not entered':'No HQ target')+'</span>':pf(k.pts)+'<span class="kd"> / '+M+'</span>',(k.a==null?'':'Month-end pace '+pct(k.a))+(k.gate?' · <span class="gac r">'+esc(k.gate)+'</span>':''),k.pts==null?'info':{g:'good',a:'warn',r:'bad'}[ptsCol(k)])}).join('')+'</div></section>';
+  h+='<section class="section"><div class="sechead"><h2>KPI scorecard</h2><span class="note">'+cal.elapsed+' of '+cal.dim+' days · '+pct(tg)+' time gone · HQ point formula</span></div><div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">KPI</th><th>Max points</th><th class="l">Target</th><th class="l">MTD</th><th>Achieved MTD</th><th>Month-end pace</th><th>Points</th><th class="l">Needed</th><th class="l">Outlook</th></tr></thead><tbody>'+
+    KS.map(function(k){return '<tr><td class="name"><b>'+esc(k.name)+'</b><small>'+esc(k.gate||k.rule)+'</small></td><td>'+C.w[k.k]+'</td><td class="l">'+esc(k.tgtTxt)+'</td><td class="l"><b>'+esc(k.actTxt)+'</b></td><td>'+k.achTxt+'</td><td>'+(k.a==null?'–':'<span class="gac '+col(k.a)+'">'+pct(k.a)+'</span>')+'</td><td><b>'+(k.pts==null?'–':'<span class="gac '+ptsCol(k)+'">'+pf(k.pts)+'</span>')+'</b>'+(k.ifGate!=null?'<small class="note" style="display:block">'+pf(k.ifGate)+' if gate met</small>':'')+'</td><td class="l">'+esc(k.needTxt)+'</td><td class="l">'+esc(k.projTxt)+'</td></tr>'}).join('')+
+    '<tr class="tot"><td class="name"><b>Total points</b></td><td>'+maxT+'</td><td></td><td></td><td></td><td></td><td><b>'+pf(score)+'</b></td><td class="l"><b>Payout '+pct(slab)+'</b></td><td class="l">'+(slab?'৳ '+Math.round(pay).toLocaleString('en-US'):'No payout')+'</td></tr></tbody></table></div>'+
+    '<p class="note">Points per KPI, as in HQ’s sheet: under 80% achievement = 0; at 80% = half the max points; each 1% above 80% adds (max ÷ 2) ÷ 20; 100% or more = max points. GA scores 0 unless 60% of RSSPs reach their own GA target. FWA scores 0 unless 90% of RSSPs sold FWA and FWA is at 90% of target or more. Mid-month, GA, FWA and Dhonnobad card use month-end pace (MTD ÷ target ÷ time gone); RFO, Agent and bikes use who is on track. Not entered counts as 0, as in HQ’s sheet. HQ also requires the unique RSSP visit and visit-day targets for any payout; those are not tracked here.</p></section>';
+  h+='<section class="section"><div class="sechead"><h2>Payout slabs</h2><span class="note">HQ MODALITY sheet · incentive amount ৳ '+C.incAmt.toLocaleString('en-US')+'</span></div><div class="tablebox"><table class="compact"><thead><tr><th class="l">Total points</th><th>Payout</th><th>Amount</th></tr></thead><tbody>'+
+    [[0,75,'Below 75',0],[75,80,'75 to 79.99',.6],[80,85,'80 to 84.99',.75],[85,90,'85 to 89.99',.85],[90,91,'90 to 90.99',.9],[91,99.99,'91 to 99.99 · +1% for each full point',null],[99.99,1e9,'99.99 and above',1]].map(function(x){var on=score>=x[0]&&score<x[1],pv=x[3]==null?(on?slab:null):x[3];return '<tr'+(on?' style="background:#E0F8EE;font-weight:700"':'')+'><td class="l">'+x[2]+(on?' · <b>you are here</b>':'')+'</td><td>'+(pv==null?'91% to 99%':pct(pv))+'</td><td>'+(pv==null?'–':'৳ '+Math.round(pv*C.incAmt).toLocaleString('en-US'))+'</td></tr>'}).join('')+'</tbody></table></div></section>';
+  /* RSSP GA by day removed from DCM KPI (23 Nov 2026): the Overview daily trend shows it */
   /* by SUP */
   var SU={},su=function(n){return SU[n]||(SU[n]={name:n,n:0,ga:0,tgt:0,fw:0,fT:0,bOn:0,bN:0,rOn:0,rN:0})};
   R.forEach(function(r){var u=su(supOfDh(r.distributor));u.n++;u.ga+=r.ga;u.tgt+=r.tgt||0;u.fw+=r.wifi;u.fT+=r.wifiT||0});
@@ -2564,34 +2931,95 @@ function viewDcm(rows,f,cal){
   var SL=Object.keys(SU).map(function(k){return SU[k]}).filter(function(u){return u.n||u.bN}).sort(function(a,b){return (b.tgt?b.ga/b.tgt:0)-(a.tgt?a.ga/a.tgt:0)});
   var pace=function(v,t){var p=t?v/t/tg:null;return '<td>'+fmt(v)+(t?' <small class="note">/ '+fmt(t)+'</small>':'')+'</td><td>'+(p==null?'–':'<span class="gac '+col(p)+'">'+pct(p)+'</span>')+'</td>'},share=function(a,n,goal){var p=n?a/n/goal:null;return '<td>'+a+' / '+n+'</td><td>'+(p==null?'–':'<span class="gac '+col(p)+'">'+pct(a/n)+'</span>')+'</td>'};
   h+='<section class="section"><div class="sechead"><h2>KPIs by SUP</h2></div><div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">SUP</th><th>RSSP GA</th><th>Pace</th><th>FWA</th><th>Pace</th><th>Bikes on track</th><th>Share</th><th>RFOs on track</th><th>Share</th></tr></thead><tbody>'+
-    SL.map(function(u){return '<tr><td class="name"><b>'+esc(u.name)+'</b><small>'+u.n+' RSSPs</small></td>'+pace(u.ga,u.tgt)+pace(u.fw,u.fT)+share(u.bOn,u.bN,1)+share(u.rOn,u.rN,C.rfoPct)+'</tr>'}).join('')+'</tbody></table></div></section>';
+    SL.map(function(u){return '<tr><td class="name"><b>'+esc(u.name)+'</b><small>'+u.n+' RSSPs</small></td>'+pace(u.ga,u.tgt)+pace(u.fw,u.fT)+share(u.bOn,u.bN,1)+share(u.rOn,u.rN,DCM_DEF.prodPct)+'</tr>'}).join('')+'</tbody></table></div></section>';
   /* RSSP target list */
   if(RT.length){var sp=function(st){return st==='met'?'<span class="gac g">Achieved</span>':st==='track'?'<span class="gac g">On pace</span>':st==='close'?'<span class="gac a">Close</span>':'<span class="gac r">Behind</span>'},o2={behind:0,close:1,track:2,met:3};
-    h+='<section class="section"><div class="sechead"><h2>RSSPs vs their GA target</h2><span class="note">'+rtOn+' on pace or achieved · goal '+rtGoal+' RSSPs</span></div><div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RSSP</th><th>GA MTD</th><th>Target</th><th>Achieved</th><th>Pace</th><th>Needs / day</th><th>Projected</th><th class="l">Status</th></tr></thead><tbody>'+
+    var rtCnt=function(st){return RT.filter(function(x){return x.st===st}).length},rtTr=rtCnt('track'),rtCl=rtCnt('close'),rtBh=rtCnt('behind'),noT=R.length-RT.length;
+    h+='<section class="section"><div class="sechead"><h2>RSSPs vs their GA target</h2><span class="note">'+rtMet+' already achieved · '+rtOn+' achieved or on pace · gate needs '+rtGoal+' of '+R.length+'</span></div>'+
+      '<div class="kpis" style="margin-bottom:10px">'+
+      kpi('Already achieved',rtMet+'<span class="kd"> / '+RT.length+'</span>','At 100% of target or more today',rtMet>=rtGoal?'good':'info')+
+      kpi('On pace',fmt(rtTr),'Not there yet, ahead of time gone','good')+
+      kpi('Close',fmt(rtCl),'Projected at 95% or more',rtCl?'warn':'good')+
+      kpi('Behind',fmt(rtBh),'Projected under 95%',rtBh?'bad':'good')+
+      kpi('GA gate (60%)',rtOn+'<span class="kd"> / '+rtGoal+' needed</span>',rtOn>=rtGoal?'Met: achieved + on pace':(rtGoal-rtOn)+' more RSSP'+(rtGoal-rtOn>1?'s':'')+' needed'+(rtCl?' · '+rtCl+' close':''),rtOn>=rtGoal?'good':'bad')+
+      '</div>'+(noT?'<p class="note" style="margin:0 0 6px">'+noT+' RSSP'+(noT>1?'s have':' has')+' no HQ target and '+(noT>1?'are':'is')+' left out of this list but still counted in the 60% gate.</p>':'')+'<div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RSSP</th><th>GA MTD</th><th>Target</th><th>Achieved</th><th>Pace</th><th>Needs / day</th><th>Projected</th><th class="l">Status</th></tr></thead><tbody>'+
       RT.slice().sort(function(a,b){return o2[b.st]-o2[a.st]||b.p-a.p}).map(function(x,i){return (i===rtGoal?'<tr class="subhead"><td colspan="8" style="position:sticky;left:0">Below this line: outside the top '+rtGoal+'</td></tr>':'')+'<tr><td class="name"><button class="linkbtn" data-open="'+esc(x.r.code)+'">'+esc(x.r.name)+'</button><small>'+esc(supOfDh(x.r.distributor))+'</small></td><td><b>'+fmt(x.r.ga)+'</b></td><td>'+fmt(x.r.tgt)+'</td><td>'+pct(x.a)+'</td><td><span class="gac '+col(x.p)+'">'+pct(x.p)+'</span></td><td>'+fmt(Math.ceil(x.need))+'</td><td>'+fmt(Math.round(x.proj))+'</td><td class="l">'+sp(x.st)+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">On pace = GA at or above the share of target for time gone. Close = not on pace yet, but projected at 95% or more of target at the current daily rate. Needs / day = GA per remaining day to reach target.</p></section>'}
   /* bike detail */
-  var stP=function(st){return st==='met'?'<span class="gac g">Done</span>':st==='track'?'<span class="gac g">On track</span>':st==='behind'?'<span class="gac a">Behind</span>':'<span class="gac r">Can’t reach</span>'},ord={lost:0,behind:1,track:2,met:3};
-  h+='<section class="section"><div class="sechead"><h2>Super Bike: days at ≥3 KM</h2><span class="note">Need '+C.bikeDays+' days · '+bNeed+' by now · '+bRem+' working days left in the bike month</span></div><div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">Bike rider</th><th>Days ≥3 KM</th><th>Still needed</th><th class="l">Status</th><th>On Friday</th><th>Faulty days</th></tr></thead><tbody>'+
-    BK.slice().sort(function(a,b){return ord[a.st]-ord[b.st]||a.ok-b.ok}).map(function(x){var b=x.b,fd=b.st.filter(function(s){return s==='fault'}).length;return '<tr><td class="name"><b>'+esc(b.user)+'</b><small>'+esc((b.desig?b.desig+' · ':'')+b.dh)+'</small></td><td><b>'+x.ok+'</b> / '+C.bikeDays+'</td><td>'+x.gap+'</td><td class="l">'+stP(x.st)+'</td><td>'+(x.fri?'<span class="gac g">+'+x.fri+'</span>':'0')+'</td><td>'+(fd?'<span class="gac a">'+fd+'</span>':'0')+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">On track = at least '+bNeed+' good days by now ('+C.bikeDays+' × '+bWD+' of '+bWDall+' working days). Any day at ≥3 KM counts, Fridays included (On Friday shows how many). Behind = can still reach '+C.bikeDays+' if it runs every remaining day. Days marked faulty in the fault register do not count as good days.</p></section>';
+  var stP=function(st){return st==='faulty'?'<span class="gac a">Faulty >'+DCM_DEF.faultMax+' days · left out</span>':st==='met'?'<span class="gac g">Done</span>':st==='track'?'<span class="gac g">On track</span>':st==='behind'?'<span class="gac a">Behind</span>':'<span class="gac r">Can’t reach</span>'},ord={lost:0,behind:1,track:2,met:3};
+  h+='<section class="section"><div class="sechead"><h2>Super Bike: days at ≥3 KM</h2><span class="note">Need '+C.bikeDays+' days · '+bNeed+' by now · '+bRem+' working days left in the bike month</span></div>'+(function(){var c=function(st){return BK.filter(function(x){return x.st===st}).length},mt=c('met'),tr=c('track'),bh=c('behind'),ls=c('lost'),N=BK.length,on=mt+tr,a=N?on/N:0,p80=Math.ceil(N*DCM_DEF.minAch),need=Math.max(0,N-on);
+      return '<div class="kpis" style="margin-bottom:10px">'+
+        kpi('Done',mt+'<span class="kd"> / '+N+'</span>','Already at '+C.bikeDays+' days ≥3 KM',mt?'good':'info')+
+        kpi('On track',fmt(tr),'At least '+bNeed+' good days by now','good')+
+        kpi('Behind',fmt(bh),'Can still reach '+C.bikeDays+' if it runs every remaining day',bh?'warn':'good')+
+        kpi('Can’t reach',fmt(ls),'Too few days left this month',ls?'bad':'good')+
+        kpi('Faulty, left out',fmt(BKF.length),'Faulty more than '+DCM_DEF.faultMax+' days this month',BKF.length?'warn':'good')+
+        kpi('Bike KPI',pct(a),pf(K3.pts||0)+' of '+C.w.bike+' pts · '+on+' of '+N+' functional bikes on track · '+(on>=N?'full points':on>=p80?need+' more for full points':(p80-on)+' more to reach 80% (half points)'),a>=1?'good':a>=DCM_DEF.minAch?'warn':'bad')+'</div>'})()+'<div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">Bike rider</th><th>Days ≥3 KM</th><th>Still needed</th><th class="l">Status</th><th>On Friday</th><th>Faulty days</th></tr></thead><tbody>'+
+    BK.slice().sort(function(a,b){return ord[a.st]-ord[b.st]||a.ok-b.ok}).concat(BKF).map(function(x){var b=x.b,fd=b.st.filter(function(s){return s==='fault'}).length;return '<tr><td class="name"><b>'+esc(b.user)+'</b><small>'+esc((b.desig?b.desig+' · ':'')+b.dh)+'</small></td><td><b>'+x.ok+'</b> / '+C.bikeDays+'</td><td>'+x.gap+'</td><td class="l">'+stP(x.st)+'</td><td>'+(x.fri?'<span class="gac g">+'+x.fri+'</span>':'0')+'</td><td>'+(fd?'<span class="gac a">'+fd+'</span>':'0')+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">On track = at least '+bNeed+' good days by now ('+C.bikeDays+' × '+bWD+' of '+bWDall+' working days). Any day at ≥3 KM counts, Fridays included (On Friday shows how many). Behind = can still reach '+C.bikeDays+' if it runs every remaining day. Days marked faulty in the fault register do not count as good days.</p></section>';
+  /* Agent detail from WMS */
+  if(AW){var stA=function(st){return st==='met'?'<span class="gac g">Done</span>':st==='track'?'<span class="gac g">On track</span>':st==='behind'?'<span class="gac a">Behind</span>':'<span class="gac r">Can’t reach</span>'},oA={lost:0,behind:1,track:2,met:3};
+    h+='<section class="section"><div class="sechead"><h2>Agent: WMS token days</h2><span class="note">WMS report '+(AW.W.from?dlabel(AW.W.from)+' to ':'to ')+dlabel(AW.W.to)+' · need '+AW.need+' days ('+AW.reqNow+' by now) · under 31 days tenure: 1 day</span></div>'+(function(){var c=function(st){return AW.L.filter(function(x){return x.st===st}).length},mt=c('met'),tr=c('track'),bh=c('behind'),ls=c('lost'),ni=AW.L.filter(function(x){return x.none}).length,tg=Math.round(AW.n*DCM_DEF.prodPct);
+      return '<div class="kpis" style="margin-bottom:10px">'+
+        kpi('Done',mt+'<span class="kd"> / '+AW.n+'</span>','Already at '+AW.need+' token days (new Agents: 1 day)',mt>=tg?'good':'info')+
+        kpi('On track',fmt(tr),'At least '+AW.reqNow+' days by now','good')+
+        kpi('Behind',fmt(bh),'Can still reach '+AW.need+' if they open every remaining day',bh?'warn':'good')+
+        kpi('Can’t reach',fmt(ls),(ni?ni+' not in the WMS report · ':'')+'Too few days left this month',ls?'bad':'good')+
+        kpi('Agent target (90%)',(mt+tr)+'<span class="kd"> / '+tg+' needed</span>',mt+tr>=tg?'Met: done + on track':(tg-mt-tr)+' more Agent'+(tg-mt-tr>1?'s':'')+' needed'+(bh?' · '+bh+' behind':''),mt+tr>=tg?'good':'bad')+'</div>'})()+tfBar('wms',[['met','Done'],['track','On track'],['behind','Behind'],['lost','Can’t reach'],['none','Not in WMS report'],['nj','Under 31 days tenure']],'Search RSSP or Agent')+'<div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RSSP</th><th>Token days</th><th>Needed</th><th>Customers MTD</th><th>Per day</th><th class="l">Status</th></tr></thead><tbody id="tf_wms">'+
+      AW.L.slice().sort(function(a,b){return oA[a.st]-oA[b.st]||a.d-b.d}).map(function(x){return '<tr'+tfK([x.st,x.none&&'none',x.nj&&'nj'])+'><td class="name"><button class="linkbtn" data-open="'+esc(x.r.code)+'">'+esc(x.r.name)+'</button><small>'+esc((x.name||'Agent not in staff list')+(x.nj?' · under 31 days':''))+'</small></td><td><b>'+x.d+'</b></td><td>'+x.req+(x.st==='track'||x.st==='behind'?' <small class="note">('+x.reqN+' by now)</small>':'')+'</td><td>'+(x.none?'<span class="gac r">Not in report</span>':fmt(x.c))+'</td><td>'+(x.d?(x.c/x.d).toFixed(1):'–')+'</td><td class="l">'+stA(x.st)+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">From the WMS (QMS) summary report you uploaded: Number of Days = days the RSSP gave tokens. Working days so far are prorated from the '+AW.need+' working days you set. Upload the report again any day: it replaces this month.'+(AW.W.miss&&AW.W.miss.length?' Not matched to a site RSSP: '+esc(AW.W.miss.join(', '))+'.':'')+'</p></section>'}
   /* RFO detail */
-  h+='<section class="section"><div class="sechead"><h2>RFO: selling days</h2><span class="note">Need 1 GA on '+reqFull+' of '+C.rfoWD+' working days ('+reqNow+' by now) · new joiners '+C.njDays+' days</span></div><div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RFO</th><th>AON</th><th>Selling days</th><th>Needed</th><th class="l">Status</th><th>GA MTD</th></tr></thead><tbody>'+
-    RF.slice().sort(function(a,b){return ord[a.st]-ord[b.st]||a.d-b.d}).map(function(x){var b=x.b;return '<tr><td class="name"><b>'+esc(b.name)+'</b><small>'+esc(b.rssp)+(x.nj?' · new joiner':'')+'</small></td><td>'+aonPill(b.aon,b.join)+'</td><td><b>'+x.d+'</b></td><td>'+x.req+(x.st==='track'||x.st==='behind'?' <small class="note">('+x.reqN+' by now)</small>':'')+'</td><td class="l">'+stP(x.st)+'</td><td>'+fmt(b.ga)+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">Selling day = a day with at least 1 GA. Working days so far are prorated from the '+C.rfoWD+' working days you set for this month. RFOs who left (inactive in the staff list) are not counted.</p></section>';
+  h+='<section class="section"><div class="sechead"><h2>RFO: selling days</h2><span class="note">Need ≥1 GA on '+reqFull+' of '+C.rfoWD+' working days (85%, '+reqNow+' by now) · new RFO: '+C.njDays+' days</span></div>'+tfBar('rfosd',[['met','Done'],['track','On track'],['behind','Behind'],['lost','Can’t reach'],['nj','Under 31 days tenure'],['more','Replaced RFO this month']],'Search RFO or RSSP')+'<div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RFO</th><th>AON</th><th>Selling days</th><th>Needed</th><th class="l">Status</th><th>GA MTD</th></tr></thead><tbody id="tf_rfosd">'+
+    RF.slice().sort(function(a,b){return ord[a.st]-ord[b.st]||a.d-b.d}).map(function(x){var b=x.b;return '<tr'+tfK([x.st,x.nj&&'nj',x.more&&'more'])+'><td class="name"><b>'+esc(b.name)+'</b><small>'+esc(b.rssp)+(x.nj?' · under 31 days':'')+(x.more?' · replaced RFO this month':'')+'</small></td><td>'+aonPill(b.aon,b.join)+'</td><td><b>'+x.d+'</b></td><td>'+x.req+(x.st==='track'||x.st==='behind'?' <small class="note">('+x.reqN+' by now)</small>':'')+'</td><td class="l">'+stP(x.st)+'</td><td>'+fmt(b.ga)+'</td></tr>'}).join('')+'</tbody></table></div><p class="note">DCM KPI rule: 90% of RFOs with daily Face Match and at least 1 GA on 85% of working days ('+reqFull+' of '+C.rfoWD+'); a new RFO (under 31 days tenure, counted to month end) needs '+C.njDays+' days. Face Match attendance is not in the Activation file, so a selling day here is a day with at least 1 GA. Working days so far are prorated from the '+C.rfoWD+' working days you set. One RFO per RSSP; RFOs who left (inactive in the staff list) are not counted.</p></section>';
   /* settings */
-  h+='<section class="section"><div class="sechead"><h2>Weights and month settings</h2><span class="note">Only you see this page</span></div><div class="panel weights">'+
-    [['ga','RSSP GA'],['fwa','FWA'],['bike','Super Bike'],['rfo','RFO'],['agent','Agent'],['gift','Gift card'],['rsspT','RSSPs on target']].map(function(x){return '<label>'+x[1]+' weight<input type="number" min="0" id="dw_'+x[0]+'" value="'+C.w[x[0]]+'"></label>'}).join('')+
-    '<label>RSSPs that must achieve target<input type="number" min="1" max="60" id="dw_rn" value="'+C.rsspN+'"></label><label>RFO and Agent working days<input type="number" min="1" max="31" id="dw_wd" value="'+C.rfoWD+'"></label><label>Bike days at ≥3 KM<input type="number" min="1" max="31" id="dw_bd" value="'+C.bikeDays+'"></label><button class="btn" id="dcmSave">Save</button></div><p class="note">Weights are relative: each KPI’s share is its weight ÷ the total, shown as % in the scorecard.</p><div class="status" id="dcmStatus"></div></section>';
+  h+='<section class="section"><div class="sechead"><h2>Points and month settings</h2><span class="note">Only you see this page</span></div><div class="panel weights">'+
+    [['ga','RSSP GA'],['fwa','FWA'],['bike','Super Bike'],['rfo','RFO'],['agent','Agent'],['gift','Dhonnobad card']].map(function(x){return '<label>'+x[1]+' max points<input type="number" min="0" id="dw_'+x[0]+'" value="'+C.w[x[0]]+'"></label>'}).join('')+
+    '<label>RFO and Agent working days<input type="number" min="1" max="31" id="dw_wd" value="'+C.rfoWD+'"></label><label>Bike days at ≥3 KM<input type="number" min="1" max="31" id="dw_bd" value="'+C.bikeDays+'"></label><label>Incentive amount (Target +) ৳<input type="number" min="0" id="dw_inc" value="'+C.incAmt+'"></label><button class="btn" id="dcmSave">Save</button></div><p class="note">Defaults are HQ’s: RFO 10, Agent 10, GA 25, Dhonnobad card 15, FWA 20, Super Bike 20 (total 100). Change them only if HQ changes the file.</p><div class="status" id="dcmStatus"></div></section>';
   h+='<section class="section"><div class="sechead"><h2>Manual KPIs from your Excel</h2><span class="note">'+esc(mlabel(S.meta.month))+(MN.at?' · last entered '+dlabel(MN.at.slice(0,10)):'')+'</span></div><div class="panel weights">'+
-    '<label>Agents qualified or on track<input type="number" min="0" id="dm_agQ" value="'+(agQ==null?'':agQ)+'"></label><label>Total Agents<input type="number" min="0" id="dm_agN" value="'+agN+'"></label><label>Agent target %<input type="number" min="0" max="100" id="dm_agT" value="'+Math.round(agT*100)+'"></label>'+
-    '<label>Gift cards redeemed MTD<input type="number" min="0" id="dm_gift" value="'+(gA==null?'':gA)+'"></label><button class="btn" id="dcmManSave">Save</button></div><p class="note">Agent rule: at least 1 WMS token on '+C.rfoWD+' days (new Agents this month: '+C.njDays+' days). Gift card target is the HQ Dhonnobad card redemption target ('+fmt(gT)+'). Leave a box empty to keep that KPI out of the score.</p><div class="status" id="dmStatus"></div></section>';
+    (AW?'<p class="note" style="flex-basis:100%;margin:0">Agent productivity comes from the WMS report now; the Agent boxes are used only when no WMS report is uploaded for this month.</p>':'')+'<label>Productive Agents<input type="number" min="0" id="dm_agQ" value="'+(agQ==null?'':agQ)+'"></label><label>Total Agents<input type="number" min="0" id="dm_agN" value="'+agN+'"></label>'+
+    '<label>Dhonnobad cards redeemed MTD<input type="number" min="0" id="dm_gift" value="'+(gA==null?'':gA)+'"></label><button class="btn" id="dcmManSave">Save</button></div><p class="note">HQ Agent rule: 31 days tenure or more = QMS on 23 days; under 31 days = present at least 1 day. Target = 90% of Agents ('+agTg+'). Dhonnobad card target is the HQ redemption target ('+fmt(gT)+'). An empty box counts as 0 points, as in HQ’s sheet.</p><div class="status" id="dmStatus"></div></section>';
   /* share */
-  var t=['*DCM KPI Dashboard · '+where+'*','MTD to '+asof+' · '+pct(tg)+' time gone','','*Score:* '+Math.round(score)+' pts (100 = on target)',''];
-  KS.forEach(function(k,i){t.push('*'+(i+1)+'. '+k.name+'* ('+wp(k.k)+'%)');t.push(k.actTxt+' · target '+k.tgtTxt+(k.p!=null?' · '+pct(k.p)+' of target':''));t.push('')});
+  var t=['*DCM KPI Dashboard · '+where+'*','MTD to '+asof+' · '+pct(tg)+' time gone','','*Points:* '+pf(score)+' of '+maxT+' · *Payout slab:* '+pct(slab),''];
+  KS.forEach(function(k,i){t.push('*'+(i+1)+'. '+k.name+'* · '+(k.pts==null?'not entered':pf(k.pts)+' of '+C.w[k.k]+' pts'));t.push(k.actTxt+' · target '+k.tgtTxt+(k.a!=null?' · month-end pace '+pct(k.a):'')+(k.gate?' · '+k.gate:''));t.push('')});
   var lostB=BK.filter(function(x){return x.st==='lost'}),behindR=RF.filter(function(x){return x.st==='behind'||x.st==='lost'});
   t.push('Dashboard: '+location.origin);S.waText=t.join('\n');
-  S.imgSpec={file:'dcm-kpi-'+cal.end,title:'DCM KPI Dashboard',sub:where+' · MTD to '+asof+' · '+pct(tg)+' time gone',
-    kpis:[{l:'DCM KPI score',v:Math.round(score)+' pts',s:'100 = every KPI on target'}].concat(KS.map(function(k){return {l:k.name+' · '+wp(k.k)+'%',v:String(k.big).replace(/<[^>]+>/g,''),s:k.sub+(k.p!=null?' · '+pct(k.p):'')}})).concat([{l:'Projected RSSP GA',v:fmt(Math.round(ga/cal.elapsed*cal.dim)),s:gaT?'Needs '+fmt(Math.ceil(needGa))+' a day':''}]),
+  S.imgSpec={file:'dcm-kpi-'+cal.end,title:'DCM KPI Dashboard',sub:where+' · MTD to '+asof+' · '+pct(tg)+' time gone · HQ point formula',
+    kpis:[{l:'DCM points',v:pf(score)+' / '+maxT,s:'Payout slab '+pct(slab)}].concat(KS.map(function(k){return {l:k.name+' · '+C.w[k.k]+' pts',v:k.pts==null?'Not entered':pf(k.pts),s:(k.a!=null?'Month-end pace '+pct(k.a):'')+(k.gate?' · '+k.gate:'')}})),
     sections:[{t:'RFOs behind on selling days',sev:'crit',items:behindR.sort(function(a,b){return a.d-b.d}).map(function(x){return x.b.name+' · '+x.b.rssp+'  ·  '+x.d+' of '+x.req+' days'+(x.st==='lost'?' (can’t reach)':'')})},{t:'Bikes that can’t reach '+C.bikeDays+' days',sev:'warn',items:lostB.map(function(x){return x.b.user+' · '+x.b.dh+'  ·  '+x.ok+' days'})}]};
   return h;
+}
+
+/* ---------- WMS (QMS) summary report -> Agent productivity (DCM KPI) ----------
+   The report is month to date: per RSSP, Number of Days with tokens and Number of Customers. Each upload replaces that month. */
+function handleWmsHtml(t,fileName){
+  if(!S.canEdit)return Promise.reject(new Error('Sign in as admin to upload the WMS report.'));
+  var dp=new DOMParser().parseFromString(t,'text/html'),tb=null;Array.prototype.forEach.call(dp.querySelectorAll('table'),function(x){if(!tb&&/Number of Days/i.test(x.textContent))tb=x});
+  if(!tb)throw new Error('No WMS table was found in '+fileName+'.');
+  var tx=function(n){return String(n.textContent||'').replace(/\s+/g,' ').trim()},trs=Array.prototype.slice.call(tb.querySelectorAll('tr')),hi=-1,H=[];
+  trs.some(function(tr,i){var c=Array.prototype.map.call(tr.querySelectorAll('th,td'),tx);if(c.indexOf('Branch Name')>=0&&c.indexOf('Number of Days')>=0){hi=i;H=c;return true}return false});
+  if(hi<0)throw new Error('The WMS table has no Branch Name / Number of Days header.');
+  var col=function(n){return H.indexOf(n)},cB=col('Branch Name'),cR=col('Region'),cD=col('Number of Days'),cC=col('Number of Customers');
+  var body=dp.body?dp.body.textContent:t,fm=String(body).match(/From\s*:\s*(\d{4}-\d{2}-\d{2})/),tm=String(body).match(/To\s*:\s*(\d{4}-\d{2}-\d{2})/);
+  var from=fm?fm[1]:'',to=tm?tm[1]:dhakaToday(),mk=(from||to).slice(0,7);
+  var rows={},miss=[],n=0;
+  trs.slice(hi+1).forEach(function(tr){var c=Array.prototype.map.call(tr.querySelectorAll('th,td'),tx);if(!c[cB]||!/^RSSP_/i.test(c[cB]))return;
+    var reg=cR>=0?c[cR]:'';if(reg&&reg.toLowerCase()!==DCM_DEF.wmsRegion.toLowerCase())return;
+    var nm=c[cB].replace(/^RSSP_/i,'').replace(/_[^_]*$/,'').trim(),code=ubMatch(nm),d=+String(c[cD]).replace(/[^\d.]/g,'')||0,cu=cC>=0?+String(c[cC]).replace(/[^\d.]/g,'')||0:0;
+    if(!code){if(!RSSP_CLOSED_NAMES[rsspNk(nm)])miss.push(nm);return}var o=rows[code]||(rows[code]={n:nm,d:0,c:0});o.d=Math.max(o.d,d);o.c+=cu;n++});
+  if(!n)throw new Error('No '+DCM_DEF.wmsRegion+' RSSP rows were matched in '+fileName+'.');
+  if(S.masterRedacted)return loadData().then(function(){return handleWmsHtml(t,fileName)});
+  var m=Object.assign({},S.master);delete m.redacted;m.dcm=Object.assign({},m.dcm||{});m.dcm.wms=Object.assign({},m.dcm.wms||{});
+  var single=wmsdStore(m,mk,from,to,rows,m.dcm.wms[mk]),mstart=from&&from.slice(8,10)==='01';
+  if(mstart)m.dcm.wms[mk]={from:from,to:to,file:fileName||'',at:new Date().toISOString(),rows:rows,miss:miss};m.updatedAt=new Date().toISOString();
+  setStatus('upStatus','Saving the WMS report…');
+  return apiSave({kind:'master',data:m}).then(function(){S.master=m;return (single&&!mstart?'WMS report for '+dlabel(from)+' saved as that day: '+n+' RSSPs. Agent WMS day by day (Agent tab) now shows it.':'WMS report saved for '+mlabel(mk)+' ('+(from?dlabel(from):'')+' to '+dlabel(to)+'): '+n+' RSSPs. Agent productivity in DCM KPI and Agent WMS day by day now use it.')+(!mstart&&!single?' This report does not start on the 1st, so it was not used for DCM KPI.':'')+(miss.length?' Not matched to a site RSSP: '+miss.join(', ')+'.':'')});
+}
+/* Agent productivity from WMS, HQ rule: 31 days tenure or more = tokens on 23 days; under 31 days = at least 1 day. One Agent per RSSP; target 90%. */
+function dcmAgentWms(R,cal,C){
+  var W=((S.master&&S.master.dcm&&S.master.dcm.wms)||{})[S.meta.month];if(!W)return null;
+  var dim=cal.dim,mEnd=S.meta.month+'-'+(dim<10?'0':'')+dim,upto=W.to&&W.to.slice(0,7)===S.meta.month?+W.to.slice(8,10):cal.elapsed;
+  var need=C.rfoWD,wdE=Math.min(need,Math.round(need*upto/dim)),wdR=Math.max(0,need-wdE),reqNow=Math.ceil(need*wdE/need);
+  var L=R.map(function(r){var x=W.rows[r.code]||null,d=x?x.d:0,T=S.preview?null:staffOfRssp(r.code),e=T?T.list.filter(function(q){return q.r==='Agent'&&!q.none&&q.a})[0]:null,ten=e&&e.j?daysBetween(e.j,mEnd):999,nj=ten<DCM_DEF.njTenure,req=nj?1:need,rn=nj?1:reqNow;
+    var st=d>=req?'met':d>=rn?'track':d+wdR>=req?'behind':'lost';return {r:r,name:e?e.n:'',d:d,c:x?x.c:0,nj:nj,req:req,reqN:rn,st:st,none:!x}});
+  var on=L.filter(function(x){return x.st==='met'||x.st==='track'}).length;
+  return {W:W,L:L,on:on,n:L.length,upto:upto,reqNow:reqNow,wdE:wdE,need:need};
 }
 /* ---------- ID Database (admin only): service IDs, user names, eApproval / case IDs of agents and supervisors ---------- */
 /* The file never goes into the shared snapshot. It is saved through /api/save (kind iddb) and read through /api/iddb with the admin key. */
@@ -2651,7 +3079,7 @@ function viewIddb(){
   var nidCol=sh.cols.map(function(c){return /^nid$/i.test(c)});
   h+='<section class="section"><div class="seg" role="group" aria-label="Sheet" style="flex-wrap:wrap">'+D.sheets.map(function(s,i){return '<button data-iddbsheet="'+i+'" aria-pressed="'+(i===si)+'">'+esc(s.name)+' '+s.rows.length+'</button>'}).join('')+'</div>'+
     '<div class="searchbar" style="margin-top:10px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg><input id="iddbQ" type="search" autocomplete="off" placeholder="Search name, RSSP, user name, email, any ID…" value="'+esc(S.iddbQ||'')+'" aria-label="Search the ID database"></div>'+
-    '<p class="note" id="iddbCount" style="margin:6px 0">'+sh.rows.length+' rows · tap any cell to copy it'+(nidCol.some(Boolean)?' · NID is hidden until you tap it':'')+'</p>'+
+    '<div class="sechead" style="margin-top:10px"><span class="note">Exports follow the sheet and search on screen</span>'+xpButtons('iddbX')+'</div><p class="status" id="iddbXStatus"></p>'+'<p class="note" id="iddbCount" style="margin:6px 0">'+sh.rows.length+' rows · tap any cell to copy it'+(nidCol.some(Boolean)?' · NID is hidden until you tap it':'')+'</p>'+
     '<div class="tablebox iddb"><table class="compact lb"><thead><tr>'+sh.cols.map(function(c){return '<th class="'+(IDDB_LEFT.test(c)?'l':'')+'">'+esc(c)+'</th>'}).join('')+'</tr></thead><tbody>'+
     sh.rows.map(function(r){return '<tr data-q="'+esc(r.join(' ').toLowerCase())+'">'+r.map(function(v,j){if(!v)return '<td class="'+(IDDB_LEFT.test(sh.cols[j])?'l':'')+'"></td>';
       var shown=nidCol[j]?'••••'+esc(v.slice(-4)):esc(v);return '<td class="'+(IDDB_LEFT.test(sh.cols[j])?'l':'')+'"><button type="button" class="idcell'+(nidCol[j]?' nid':'')+'" data-v="'+esc(v)+'">'+shown+'</button></td>'}).join('')+'</tr>'}).join('')+
@@ -2668,6 +3096,184 @@ function bindIddb(){
     var ok=function(){b.classList.add('copied');setTimeout(function(){b.classList.remove('copied')},1200)};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(ok).catch(function(){});else{var t=document.createElement('textarea');t.value=v;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){}t.remove()}})});
 }
+
+/* ID Database export: Excel and a 4K picture of the sheet on screen, with the search applied */
+function iddbExportRows(){var D=S.iddb;if(!D||!D.sheets||!D.sheets.length)return null;var si=Math.min(S.iddbSheet||0,D.sheets.length-1),sh=D.sheets[si],q=(S.iddbQ||'').trim().toLowerCase();
+  return {sh:sh,q:q,rows:sh.rows.filter(function(r){return !q||r.join(' ').toLowerCase().indexOf(q)>=0})}}
+function iddbFile(sh){return 'id-database-'+String(sh.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+dhakaToday()}
+function iddbXExcel(){var E=iddbExportRows();if(!E||!E.rows.length){setStatus('iddbXStatus','Nothing to export.','err');return}
+  xpExcel({title:'ID Database · '+E.sh.name,sheet:E.sh.name,file:iddbFile(E.sh),status:'iddbXStatus',head:E.sh.cols,rows:E.rows,widths:E.sh.cols.map(function(c,j){return Math.min(40,Math.max(10,String(c).length+2,E.rows.reduce(function(a,r){return Math.max(a,String(r[j]||'').length+2)},0)))})})}
+function iddbXImage(){
+  var E=iddbExportRows();if(!E||!E.rows.length){setStatus('iddbXStatus','Nothing to export.','err');return}
+  var cols=E.sh.cols,R=E.rows,nid=cols.map(function(c){return /^nid$/i.test(c)}),cell=function(r,j){var v=r[j]||'';return nid[j]&&v?'••••'+String(v).slice(-4):v};/* NID stays masked in the picture */
+  var B="'Source Sans 3','Segoe UI',Arial,sans-serif",F="'Barlow Condensed','Segoe UI',Arial,sans-serif",m=document.createElement('canvas').getContext('2d');
+  /* column widths from the longest text (header or cell), so wide sheets stay readable */
+  var cw=cols.map(function(c,j){m.font='700 24px '+B;var w=m.measureText(String(c).toUpperCase()).width;m.font='500 30px '+B;R.forEach(function(r){w=Math.max(w,m.measureText(cell(r,j)).width)});return Math.min(560,Math.max(110,w+44))});
+  var P=60,NX=P+80,RH=78,top=300,TW=cw.reduce(function(a,b){return a+b},0),W=Math.max(2400,NX+TW+P+20),H=top+60+R.length*RH+140;
+  var px=Math.max(3840,Math.min(7680,W*1.25)),C=xpCanvas(W,H,px),x=C.x;
+  x.fillStyle='#F4F7FA';x.fillRect(0,0,W,H);var g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#E4002B');g.addColorStop(.55,'#F0447A');g.addColorStop(1,'#FFA62B');x.fillStyle=g;x.fillRect(0,0,W,14);
+  var lg=document.querySelector('img.logo');if(lg&&lg.complete&&lg.naturalWidth){var lh=120,lw=lh*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,W-P-lw,50,lw,lh)}
+  x.fillStyle='#141C24';x.font='800 72px '+F;x.fillText('ID Database · '+E.sh.name,P,120);
+  x.fillStyle='#5A6570';x.font='500 34px '+B;x.fillText((S.area==='All'?'Chandpur Region':S.area+' area')+' · '+R.length+' rows'+(E.q?' matching “'+E.q+'”':'')+' · '+dlabel(dhakaToday())+' '+dhakaToday().slice(0,4)+(S.iddb.file?' · '+S.iddb.file:''),P,175);
+  x.fillStyle='#FFFFFF';x.strokeStyle='#DCE3EA';x.lineWidth=2;x.beginPath();if(x.roundRect)x.roundRect(P,top-60,W-2*P,90+R.length*RH,22);else x.rect(P,top-60,W-2*P,90+R.length*RH);x.fill();x.stroke();
+  var fit=function(t,w){t=String(t==null?'':t);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'};
+  var cx=[],acc=NX;cw.forEach(function(w){cx.push(acc);acc+=w});
+  x.fillStyle='#5A6570';x.font='700 24px '+B;x.textAlign='center';x.fillText('#',P+40,top);x.textAlign='left';cols.forEach(function(c,j){x.fillText(fit(String(c).toUpperCase(),cw[j]-20),cx[j]+10,top)});
+  x.fillStyle='#E3E8EE';x.fillRect(P,top+22,W-2*P,3);
+  R.forEach(function(r,i){var y=top+70+i*RH;if(i%2){x.fillStyle='#F8FAFC';x.fillRect(P+2,y-46,W-2*P-4,RH)}
+    x.fillStyle='#8A949E';x.font='700 28px '+B;x.textAlign='center';x.fillText(String(i+1),P+40,y);x.textAlign='left';
+    cols.forEach(function(c,j){var v=cell(r,j);x.fillStyle=j===0?'#141C24':'#2A3540';x.font=(j===0?'700':'500')+' 30px '+B;x.fillText(fit(v,cw[j]-20),cx[j]+10,y)})});
+  x.fillStyle='#8A949E';x.font='500 26px '+B;x.fillText('Admin only · NID shows only its last 4 digits · RSSP Business Tracker · '+location.host,P,H-50);
+  xpSend(C.c,{title:'ID Database · '+E.sh.name,file:iddbFile(E.sh),status:'iddbXStatus'});
+}
+/* ---------- RSSP Utility Bill (admin only): monthly bill per RSSP (cleaner / Bua bill and any other bill column) and the payout per SUP account ---------- */
+/* Holds bank and Rocket account numbers, so like the ID Database it never goes into the shared snapshot:
+   saved through /api/save (kind utilbill, one month per upload) and read through /api/iddb?f=util with the admin key. */
+var UB_MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function ubTk(v){return '৳ '+Math.round(+v||0).toLocaleString('en-US')}
+function ubMonthFromName(n){var m=String(n||'').toLowerCase().match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s'’_.-]*(\d{4}|\d{2})(?!\d)/);if(!m)return '';var y=+m[2];if(y<100)y+=2000;return y+'-'+rsspPad(UB_MON.indexOf(m[1])+1)}
+function ubPrevMonth(){var d=dhakaToday(),y=+d.slice(0,4),m=+d.slice(5,7)-1;if(!m){m=12;y--}return y+'-'+rsspPad(m)}
+/* site RSSP for a bill row: by union / RSSP name, same matching as the Data Bank */
+function ubMatch(n){var k=bankNk(n);if(!k)return null;if(BANK_ALIAS[k])return BANK_ALIAS[k];var best=null,bd=99,nd=99;allCodes().forEach(function(c){var d=lev(k,bankNk(infoFor(c).name));if(d<bd){nd=bd;bd=d;best=c}else if(d<nd)nd=d});return best&&(bd<=2||(bd<=4&&nd-bd>=2))?best:null}
+function ubParse(X,wb,fileName){
+  var A=null,hr=-1;
+  wb.SheetNames.some(function(sn){var R=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null,blankrows:false});
+    for(var i=0;i<Math.min(10,R.length);i++){var h=(R[i]||[]).map(function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim().toLowerCase()});if(h.some(function(x){return /union|rssp name/.test(x)})&&h.some(function(x){return /account/.test(x)})){A=R;hr=i;return true}}return false});
+  if(!A)throw new Error('No sheet with Union Name and Account columns was found.');
+  var H=A[hr].map(function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim()}),f=function(re){for(var j=0;j<H.length;j++)if(re.test(H[j]))return j;return -1};
+  var C={sl:f(/^sl\.?$/i),dist:f(/district/i),thana:f(/thana|upazila/i),union:f(/union|rssp name/i),acn:f(/account name/i),acno:f(/account (no|number)/i),type:f(/^type$/i),rem:f(/remark/i)};
+  var body=A.slice(hr+1).filter(function(r){return r&&r[C.union]!=null&&String(r[C.union]).trim()!==''});
+  /* bill columns: every other column holding numbers (Cleaner today; Electricity, Water… later) */
+  var used={};Object.keys(C).forEach(function(k){if(C[k]>=0)used[C[k]]=1});
+  var bills=[];H.forEach(function(h,j){if(used[j]||!h)return;if(body.some(function(r){return typeof r[j]==='number'||/^\d+(\.\d+)?$/.test(String(r[j]==null?'':r[j]).trim())}))bills.push([j,h.replace(/^RSSP\s+/i,'')])});
+  if(!bills.length)throw new Error('No bill amount column was found.');
+  var s=function(r,k){var v=C[k]<0?null:r[C[k]];if(v==null)return '';if(typeof v==='number'&&k==='acno')return String(Math.round(v));return String(v).replace(/\s+/g,' ').trim()};
+  var rows=body.map(function(r){var o={sl:s(r,'sl'),dist:s(r,'dist'),thana:s(r,'thana'),name:s(r,'union'),acn:s(r,'acn'),acno:s(r,'acno'),type:s(r,'type'),rem:s(r,'rem'),b:bills.map(function(b){return +r[b[0]]||0})};o.code=ubMatch(o.name)||'';return o});
+  /* the sheet's own total, if it sits above a bill column (checked against the rows) */
+  var fileTotal=null;for(var i=0;i<hr;i++)bills.forEach(function(b){var v=(A[i]||[])[b[0]];if(typeof v==='number'&&fileTotal==null)fileTotal=v});
+  return {file:fileName||'',at:new Date().toISOString(),bills:bills.map(function(b){return b[1]}),rows:rows,fileTotal:fileTotal};
+}
+function ubUpload(file){
+  setStatus('ubStatus','Reading the file…');
+  var mk=ubMonthFromName(file.name)||($('ubMonth')&&$('ubMonth').value)||ubPrevMonth();
+  return loadXLSX().then(function(X){return file.arrayBuffer().then(function(buf){return ubParse(X,X.read(buf,{type:'array',cellDates:true}),file.name)})})
+    .then(function(d){setStatus('ubStatus','Saving '+mlabel(mk)+'…');
+      return apiSave({kind:'utilbill',month:mk,data:d}).then(function(){S.ub=null;S.ubMon=mk;loadUb(true);
+        var t=d.rows.reduce(function(a,r){return a+r.b.reduce(function(x,y){return x+y},0)},0);
+        setStatus('ubStatus','Saved '+mlabel(mk)+': '+d.rows.length+' RSSPs, total '+ubTk(t)+(d.fileTotal!=null&&Math.round(d.fileTotal)!==Math.round(t)?' (the sheet says '+ubTk(d.fileTotal)+', please check)':'')+'.','ok')})})
+    .catch(function(e){setStatus('ubStatus','Could not save: '+(e&&e.message||e),'err')});
+}
+function loadUb(force){
+  if(S.ub&&!force)return;
+  fetchRetry('/api/iddb?f=util',{headers:{'x-admin-key':S.adminKey||''},cache:'no-store'},1).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})
+    .then(function(d){S.ub=d||{months:{}};if(S.tab==='util')render()})
+    .catch(function(e){S.ubErr=String(e&&e.message||e);if(S.tab==='util')render()});
+}
+function viewUtil(){
+  if(!S.canEdit)return '<div class="panel empty"><h2>Admin only</h2></div>';
+  var U=S.ub,ms=U&&U.months?Object.keys(U.months).sort().reverse():[];
+  var up='<div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="btn" style="cursor:pointer">⤒ Upload Utility Bill<input type="file" id="ubFile" accept=".xlsx,.xls" hidden></label>'+
+    '<label class="note" style="display:flex;gap:6px;align-items:center">Bill month <input type="month" id="ubMonth" value="'+esc(S.ubMon||ubPrevMonth())+'" style="padding:4px 6px"></label>'+
+    '<span class="note">The month is read from the file name (e.g. Oct26); otherwise the month picked here is used. Uploading a month again replaces it.</span><p class="status" id="ubStatus" style="flex-basis:100%;margin:0"></p></div>';
+  var h='<section class="section"><div class="sechead"><h2>RSSP Utility Bill</h2><span class="note">Admin only · account numbers are never shared with viewers</span></div>'+up+'</section>';
+  if(!U){loadUb();return h+'<section class="section"><div class="panel note">'+(S.ubErr?'Could not load: '+esc(S.ubErr):'Loading…')+'</div></section>'}
+  if(!ms.length)return h+'<section class="section"><div class="panel note">Nothing uploaded yet. Upload the RSSP utility (Bua) bill Excel above.</div></section>';
+  var mk=ms.indexOf(S.ubMon)>=0?S.ubMon:ms[0],D=U.months[mk],B=D.bills||['Bill'],R=D.rows||[],rt=function(r){return r.b.reduce(function(a,v){return a+v},0)};
+  var tot=R.reduce(function(a,r){return a+rt(r)},0),paid=R.filter(function(r){return rt(r)>0}),zero=R.filter(function(r){return rt(r)<=0}),newly=R.filter(function(r){return /new/i.test(r.rem)});
+  var pm=ms[ms.indexOf(mk)+1],P=pm?U.months[pm]:null,pt=P?(P.rows||[]).reduce(function(a,r){return a+rt(r)},0):null;
+  h+='<section class="section">'+(ms.length>1?'<div class="seg" role="group" aria-label="Month" style="flex-wrap:wrap;margin-bottom:10px">'+ms.map(function(m){return '<button data-ubmon="'+m+'" aria-pressed="'+(m===mk)+'">'+esc(mlabel(m))+'</button>'}).join('')+'</div>':'')+
+    '<div class="kpis">'+kpi('Total bill · '+esc(mlabel(mk)),ubTk(tot),(D.fileTotal!=null?(Math.round(D.fileTotal)===Math.round(tot)?'Matches the sheet total':'Sheet says '+ubTk(D.fileTotal)):'')+(pt!=null?(D.fileTotal!=null?' · ':'')+(pt?(tot>=pt?'+':'')+Math.round((tot/pt-1)*100)+'%':'new')+' vs '+esc(mlabel(pm))+' ('+ubTk(pt)+')':''),'info')+
+      kpi('RSSPs billed',paid.length+' of '+R.length,B.join(' + '),'info')+
+      kpi('No bill this month',fmt(zero.length),zero.length?zero.map(function(r){return r.name}).slice(0,3).join(', ')+(zero.length>3?'…':''):'Every RSSP billed',zero.length?'warn':'good')+
+      kpi('Newly added',fmt(newly.length),newly.length?newly.map(function(r){return r.name}).slice(0,3).join(', ')+(newly.length>3?'…':''):'None this month','info')+
+    '</div></section>';
+  /* payout per account (the SUP who pays the cleaners) */
+  var AC={},order=[];R.forEach(function(r){var k=r.acn+'|'+r.acno;if(!AC[k]){AC[k]={n:r.acn,no:r.acno,t:r.type,rows:[],amt:0};order.push(k)}AC[k].rows.push(r);AC[k].amt+=rt(r)});
+  S._ubPay={mk:mk,head:['Account name','Type','Account number','RSSPs billed','RSSPs listed','Amount (Tk)'],rows:order.map(function(k){var a=AC[k];return [a.n,a.t,a.no,a.rows.filter(function(r){return rt(r)>0}).length,a.rows.length,a.amt]}).concat([['Total','','',paid.length,R.length,tot]])};
+  h+='<section class="section"><div class="sechead"><h2>Payout by account</h2><button class="imgbtn" type="button" id="ubPayX"><span aria-hidden="true">📊</span> Excel</button></div><div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">Account name</th><th>Type</th><th class="l">Account number</th><th>RSSPs</th><th>Amount</th></tr></thead><tbody>'+
+    order.map(function(k){var a=AC[k],bl=a.rows.filter(function(r){return rt(r)>0}).length;return '<tr><td class="name"><b>'+esc(a.n)+'</b></td><td><span class="gac '+(/rocket/i.test(a.t)?'a':'g')+'">'+esc(a.t||'–')+'</span></td><td class="l"><button type="button" class="idcell" data-v="'+esc(a.no)+'">'+esc(a.no)+'</button></td><td>'+bl+(bl<a.rows.length?'<span class="note"> of '+a.rows.length+'</span>':'')+'</td><td><b>'+ubTk(a.amt)+'</b></td></tr>'}).join('')+
+    '<tr class="tot"><td class="name"><b>Total</b></td><td></td><td></td><td><b>'+paid.length+'</b></td><td><b>'+ubTk(tot)+'</b></td></tr></tbody></table></div><p class="note">Tap an account number to copy it.</p></section>';
+  /* RSSP list, grouped by account */
+  S._ubList={mk:mk,head:['SL','District','Thana','RSSP (Union)','Site RSSP'].concat(B).concat(['Total (Tk)','Account name','Account number','Type','Remarks']),rows:R.map(function(r){return [r.sl,r.dist,r.thana,r.name,r.code?infoFor(r.code).name:''].concat(r.b).concat([rt(r),r.acn,r.acno,r.type,r.rem])})};
+  h+='<section class="section"><div class="sechead"><h2>RSSP wise bill</h2><button class="imgbtn" type="button" id="ubListX"><span aria-hidden="true">📊</span> Excel</button></div><p class="status" id="ubXStatus"></p><div class="tablebox short"><table class="compact lb"><thead><tr><th>SL</th><th class="name l">RSSP</th><th class="l">Thana</th>'+B.map(function(b){return '<th>'+esc(b)+'</th>'}).join('')+(B.length>1?'<th>Total</th>':'')+'<th class="l">Remarks</th></tr></thead><tbody>'+
+    order.map(function(k){var a=AC[k];return '<tr class="subhead"><td colspan="'+(5+B.length+(B.length>1?1:0))+'" style="position:sticky;left:0">'+esc(a.n)+' · '+a.rows.length+' RSSPs · '+ubTk(a.amt)+'</td></tr>'+a.rows.map(function(r){var t=rt(r);
+      return '<tr><td>'+esc(r.sl)+'</td><td class="name">'+(r.code&&S.docs[r.code]?'<button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button>':'<b>'+esc(r.name)+'</b>')+'<small>'+esc(r.dist)+'</small></td><td class="l">'+esc(r.thana)+'</td>'+
+        r.b.map(function(v){return '<td>'+(v>0?fmt(v):'<span class="gac r">0</span>')+'</td>'}).join('')+(B.length>1?'<td><b>'+fmt(t)+'</b></td>':'')+'<td class="l">'+(r.rem?'<span class="gac '+(/new/i.test(r.rem)?'g':'a')+'">'+esc(r.rem)+'</span>':'')+'</td></tr>'}).join('')}).join('')+
+    '<tr class="tot"><td></td><td class="name"><b>Total</b></td><td></td>'+B.map(function(b,i){return '<td><b>'+fmt(R.reduce(function(a,r){return a+(r.b[i]||0)},0))+'</b></td>'}).join('')+(B.length>1?'<td><b>'+fmt(tot)+'</b></td>':'')+'<td></td></tr></tbody></table></div>'+
+    '<p class="note">Red 0 = no bill for that RSSP this month. File: '+esc(D.file||'')+(D.at?' · uploaded '+dlabel(D.at.slice(0,10))+' '+D.at.slice(0,4):'')+'</p></section>';
+  /* month on month, once there is more than one month */
+  if(ms.length>1){var MO=ms.slice().reverse(),names={};MO.forEach(function(m){(U.months[m].rows||[]).forEach(function(r){var k=r.code||'n:'+bankNk(r.name);(names[k]=names[k]||{n:r.name,m:{}}).m[m]=rt(r)})});
+    var keys=Object.keys(names).sort(function(a,b){return names[a].n.localeCompare(names[b].n)});
+    h+='<section class="section"><div class="sechead"><h2>Month on month</h2></div><div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RSSP</th>'+MO.map(function(m){return '<th>'+esc(mlabel(m))+'</th>'}).join('')+'</tr></thead><tbody>'+
+      keys.map(function(k){var x=names[k];return '<tr><td class="name"><b>'+esc(x.n)+'</b></td>'+MO.map(function(m){var v=x.m[m];return '<td>'+(v==null?'<span class="note">–</span>':v>0?fmt(v):'<span class="gac r">0</span>')+'</td>'}).join('')+'</tr>'}).join('')+
+      '<tr class="tot"><td class="name"><b>Total</b></td>'+MO.map(function(m){return '<td><b>'+fmt((U.months[m].rows||[]).reduce(function(a,r){return a+rt(r)},0))+'</b></td>'}).join('')+'</tr></tbody></table></div></section>'}
+  return h;
+}
+function bindUtil(){
+  var f=$('ubFile');if(f)f.addEventListener('change',function(){if(f.files&&f.files[0])ubUpload(f.files[0])});
+  if(!window.XLSX)loadXLSX().catch(function(){});
+  main.querySelectorAll('[data-ubmon]').forEach(function(b){b.addEventListener('click',function(){S.ubMon=b.getAttribute('data-ubmon');render()})});
+  var mi=$('ubMonth');if(mi)mi.addEventListener('change',function(){S.ubMon=mi.value});
+  var px=$('ubPayX');if(px)px.addEventListener('click',function(){var X=S._ubPay;xpExcel({title:'RSSP utility bill payout '+mlabel(X.mk),sheet:'Payout',file:'rssp-utility-bill-payout-'+X.mk,status:'ubXStatus',head:X.head,rows:X.rows,widths:[22,9,18,12,12,14]})});
+  var lx=$('ubListX');if(lx)lx.addEventListener('click',function(){var X=S._ubList;xpExcel({title:'RSSP utility bill '+mlabel(X.mk),sheet:'RSSP bill',file:'rssp-utility-bill-'+X.mk,status:'ubXStatus',head:X.head,rows:X.rows,widths:X.head.map(function(h,i){return i===3||i===4?22:i>=X.head.length-5?16:10})})});
+  main.querySelectorAll('.idcell').forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-v'),ok=function(){b.classList.add('copied');setTimeout(function(){b.classList.remove('copied')},1200)};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(ok).catch(function(){})})});
+}
+/* ---------- Day wise WMS (token) report for RSSP Agents ----------
+   Stored in master.wmsd[month] = {snap:{date:{code:[days,customers]}}, day:{date:{code:customers}}, names:{code:name}}.
+   A month-to-date WMS report adds a snapshot; the difference between two snapshots one day apart is that day.
+   A one-day report (From = To) is stored as that exact day. Viewers see it too (token counts only). */
+function wmsdStore(m,mk,from,to,rows,old){
+  var W=m.wmsd=Object.assign({},m.wmsd||{}),X=W[mk]=Object.assign({snap:{},day:{},names:{}},W[mk]||{});X.snap=Object.assign({},X.snap);X.day=Object.assign({},X.day);X.names=Object.assign({},X.names);
+  Object.keys(rows).forEach(function(c){X.names[c]=rows[c].n});
+  var single=from&&from===to,mstart=from&&from.slice(8,10)==='01';
+  if(single){var o={};Object.keys(rows).forEach(function(c){o[c]=rows[c].c});X.day[from]=o}
+  if(mstart&&!(single&&from.slice(8,10)!=='01')){
+    if(old&&old.rows&&old.to&&old.from&&old.from.slice(8,10)==='01'&&old.to.slice(0,7)===mk&&old.to<to&&!X.snap[old.to]){var p={};Object.keys(old.rows).forEach(function(c){p[c]=[old.rows[c].d,old.rows[c].c]});X.snap[old.to]=p}
+    var s={};Object.keys(rows).forEach(function(c){s[c]=[rows[c].d,rows[c].c]});X.snap[to]=s}
+  X.at=new Date().toISOString();return single}
+/* columns: exact days and, where only month-to-date reports exist, merged spans */
+function wmsDaily(mk){var X=((S.master&&S.master.wmsd)||{})[mk];if(!X)return null;
+  var day=X.day||{},snap=X.snap||{},sd=Object.keys(snap).sort(),ex=Object.keys(day).sort(),cols=[],prev=addDays(mk+'-01',-1),pv={};
+  var sv=function(o,c,i){return o&&o[c]?o[c][i]:0},codes={};sd.forEach(function(d){Object.keys(snap[d]).forEach(function(c){codes[c]=1})});ex.forEach(function(d){Object.keys(day[d]).forEach(function(c){codes[c]=1})});
+  var exCol=function(d){var v={};Object.keys(codes).forEach(function(c){var n=day[d][c]||0;v[c]={c:n,d:n>0?1:0}});return {lab:dlabel(d),dates:[d],v:v,ex:1}};
+  sd.forEach(function(sb){var inEx=ex.filter(function(d){return d>prev&&d<=sb}),others=[];for(var d=addDays(prev,1);d<=sb;d=addDays(d,1))if(inEx.indexOf(d)<0)others.push(d);
+    var seg=inEx.map(exCol);
+    if(others.length){var v={};Object.keys(codes).forEach(function(c){var cc=sv(snap[sb],c,1)-(pv[c]?pv[c][1]:0),dd=sv(snap[sb],c,0)-(pv[c]?pv[c][0]:0);inEx.forEach(function(e){var n=day[e][c]||0;cc-=n;if(n>0)dd--});v[c]={c:Math.max(0,cc),d:Math.max(0,dd)}});
+      seg.push({lab:others.length===1?dlabel(others[0]):dlabel(others[0])+'–'+dlabel(others[others.length-1]),dates:others,v:v,ex:others.length===1?1:0})}
+    seg.sort(function(a,b){return a.dates[0]<b.dates[0]?-1:1});cols=cols.concat(seg);prev=sb;pv=snap[sb]});
+  ex.filter(function(d){return d>prev}).forEach(function(d){cols.push(exCol(d))});
+  var last=cols.length?cols[cols.length-1].dates.slice(-1)[0]:'';
+  return {cols:cols,codes:codes,names:X.names||{},last:last,snaps:sd.length,exact:ex.length}}
+function wmsDaySection(f,mine,cal){
+  var D=wmsDaily(S.meta.month);
+  var head='<section class="section" id="wmsDay"><div class="sechead"><h2>Agent WMS day by day</h2>';
+  if(!D||!D.cols.length)return S.canEdit?head+'</div><div class="panel"><p class="note" style="margin:0">Upload the WMS <b>Branchwise Average Token Time</b> report (Upload &amp; Targets) to see each RSSP Agent’s tokens day by day. Upload it every day: each new month-to-date report adds yesterday’s column. To fill past days, run the report with the same date in From and To and upload each one.</p></div></section>':'';
+  var cur={};mine.forEach(function(b){var l=-1;for(var k=b.daily.length-1;k>=0;k--)if(b.daily[k]){l=k;break}if(b.code&&(!cur[b.code]||l>cur[b.code].l))cur[b.code]={n:b.name,l:l}});
+  var C=D.cols,L=f.map(function(r){var vals=C.map(function(c){var x=c.v[r.code];return x?x:null}),inW=!!D.codes[r.code];
+    var td=0,cu=0;vals.forEach(function(x){if(x){td+=x.d;cu+=x.c}});
+    var ex=C.map(function(c,i){return c.ex?(vals[i]?vals[i].c:0):null}).filter(function(v){return v!=null}),zd=ex.filter(function(v){return !v}).length;
+    return {code:r.code,name:r.name,area:r.area,agent:cur[r.code]?cur[r.code].n:'',vals:vals,inW:inW,td:td,cu:cu,zd:zd,ex:ex}});
+  L.sort(function(a,b){return (a.inW?0:1)-(b.inW?0:1)||b.zd-a.zd||a.td-b.td||a.name.localeCompare(b.name)});
+  var lastEx=C.filter(function(c){return c.ex}).slice(-1)[0];
+  S.wmsdX={rows:L,cols:C,last:D.last,lastEx:lastEx?lastEx.dates[0]:''};tfReg('wmsd',S.wmsdX,'rows');
+  var zl=lastEx?L.filter(function(x){var i=C.indexOf(lastEx);return x.inW&&!(x.vals[i]&&x.vals[i].c)}).length:0;
+  var h=head+'<span class="note">WMS tokens per RSSP to '+dlabel(D.last)+(lastEx?' · '+zl+' RSSP'+(zl===1?'':'s')+' with no token on '+dlabel(lastEx.dates[0]):'')+'</span>'+xpButtons('wmsd')+'</div><p class="status" id="wmsdStatus"></p>'+
+    tfBar('wmsd',(lastEx?[['zlast','No token on '+dlabel(lastEx.dates[0])]]:[]).concat([['z3','No token on any of the last 3 days'],['z1','At least 1 day with no token'],['nw','Not in the WMS report']]),'Search RSSP or Agent')+
+    '<div class="tablebox short"><table class="compact lb"><thead><tr><th>#</th><th class="name l">RSSP · Agent</th><th>Token days</th><th>Customers</th>'+C.map(function(c){return '<th class="d5">'+(c.ex?c.lab:c.lab+'<br><small>'+c.dates.length+' days</small>')+'</th>'}).join('')+'</tr></thead><tbody id="tf_wmsd">'+
+    L.map(function(x,i){var e3=x.ex.slice(-3);return '<tr data-i="'+i+'"'+tfK([lastEx&&x.inW&&!(x.vals[C.indexOf(lastEx)]&&x.vals[C.indexOf(lastEx)].c)&&'zlast',x.inW&&e3.length&&e3.every(function(v){return !v})&&'z3',x.zd&&'z1',!x.inW&&'nw'])+'><td class="rank">'+(i+1)+'</td><td class="name">'+(x.code?'<button class="linkbtn" data-open="'+esc(x.code)+'">'+esc(x.name)+'</button>':'<b>'+esc(x.name)+'</b>')+'<small>'+esc(x.agent||'Agent not found')+(x.inW?'':' · not in WMS')+'</small></td><td><b>'+x.td+'</b></td><td>'+fmt(x.cu)+'</td>'+
+      C.map(function(c,k){var v=x.vals[k];if(!x.inW)return '<td class="d5">–</td>';if(!c.ex)return '<td class="d5">'+fmt(v?v.c:0)+'<br><small class="note">'+(v?v.d:0)+' d</small></td>';var n=v?v.c:0;return '<td class="d5"><span class="gac '+(n?'g':'r')+'">'+n+'</span></td>'}).join('')+'</tr>'}).join('')+
+    '</tbody></table></div><p class="note">Number of customers who took a token at the RSSP each day (WMS). Red 0 = no token that day. '+(C.some(function(c){return !c.ex})?'A column covering several days comes from month-to-date reports only: it shows customers and token days for that span. Upload the report every day, or a one-day report (From = To) for a past day, to split it. ':'')+'Token days = days with at least one token.</p></section>';
+  return h}
+function wmsdImage(){var E=S.wmsdX;if(!E||!E.rows.length)return;var C=E.cols.slice(-10),off=E.cols.length-C.length;
+  xpImage({title:'Agent WMS day by day',sub:(S.area==='All'?'Chandpur Region':S.area+' area')+' · tokens to '+dlabel(E.last)+' '+E.last.slice(0,4)+' · '+E.rows.length+' RSSPs',file:'agent-wms-day-by-day-'+E.last,status:'wmsdStatus',rows:E.rows,nameHead:'RSSP · Agent',nameW:520,
+    name:{v:function(x){return x.name},s:function(x){return x.agent||''}},
+    cols:[{t:'Token\ndays',w:1,v:function(x){return x.td},bold:1},{t:'Custo-\nmers',w:1.1,v:function(x){return fmt(x.cu)}}].concat(C.map(function(c,k){return {t:c.ex?c.lab.replace(' ','\n'):c.lab.replace(/ /g,''),w:c.ex?.8:1.3,v:function(x){if(!x.inW)return '–';var v=x.vals[off+k];return c.ex?(v?v.c:0):(v?v.c:0)+' · '+(v?v.d:0)+'d'},tone:function(x){if(!x.inW||!c.ex)return '';var v=x.vals[off+k];return v&&v.c?'g':'r'}}})),
+    note:'Customers with a WMS token each day. Red = no token. Token days = days with at least one token.'})}
+function wmsdExcel(){var E=S.wmsdX;if(!E||!E.rows.length)return;
+  var head=['RSSP','RSSP code','Area','Agent','In WMS','Token days','Customers'].concat(E.cols.map(function(c){return c.ex?c.dates[0]:c.dates[0]+' to '+c.dates[c.dates.length-1]})).concat(E.cols.filter(function(c){return !c.ex}).map(function(c){return 'Token days '+c.dates[0]+' to '+c.dates[c.dates.length-1]}));
+  var rows=E.rows.map(function(x){return [x.name,x.code,x.area||'',x.agent,x.inW?'Yes':'No',x.td,x.cu].concat(E.cols.map(function(c,k){var v=x.vals[k];return x.inW?(v?v.c:0):''})).concat(E.cols.map(function(c,k){if(c.ex)return null;var v=x.vals[k];return x.inW?(v?v.d:0):''}).filter(function(v){return v!==null}))});
+  xpExcel({title:'Agent WMS day by day',sheet:'WMS day by day',file:'agent-wms-day-by-day-'+E.last,status:'wmsdStatus',head:head,rows:rows,widths:[22,14,12,22,8,10,10].concat(head.slice(7).map(function(){return 11}))})}
 /* ---------- Phase 5: Supervisor (SUP) performance, RSSP scope only ---------- */
 var ROBI2RDMS={"90101":"DH9101","90102":"DH9102","90103":"DH9103","90104":"DH9104","90105":"DH9105","90106":"DH9106","90107":"DH9107"};
 var DH_NAME2RDMS={"meghna telecom":"DH9101","dakatia traders":"DH9102","padma distribution":"DH9103","riverside telecom":"DH9104","green valley enterprise":"DH9105","coastal link traders":"DH9106","sonali telecom":"DH9107"};
@@ -2739,8 +3345,8 @@ function viewSup(rows,f,cal){
   h+='<section class="section"><div class="sechead"><h2>Daily RSSP GA by SUP</h2><span class="note">Last '+d7.length+' days</span></div><div class="tablebox"><table class="compact lb"><thead><tr><th class="name l">SUP</th>'+d7.map(function(d){return '<th>'+dlabel(d)+'</th>'}).join('')+'</tr></thead><tbody>'+
     SUPS.map(function(u){var g=u.g7.slice(-d7.length),mx=Math.max.apply(null,g.concat([1]));return '<tr>'+nm(u)+g.map(function(v){return '<td>'+(v?(v===mx?'<b>'+fmt(v)+'</b>':fmt(v)):'<span class="gac r">0</span>')+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div></section>';
   /* RSSPs under each SUP */
-  h+='<section class="section"><div class="sechead"><h2>RSSPs by SUP</h2><span class="note">Every KPI for each live RSSP</span></div><p class="note" style="margin:0 0 6px">RFO active days = days this month the RFO made at least 1 GA, out of '+cal.elapsed+' days. Green at 90% of days or more, yellow from 75%, red below.</p><div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RSSP</th><th>GA MTD</th><th>Growth</th><th>Agent GA</th><th>RFO GA</th><th>RFO active days</th><th>Repl.</th><th>FWA</th><th>Zero stock</th></tr></thead><tbody>'+
-    SUPS.map(function(u){return '<tr class="subhead"><td colspan="9" style="position:sticky;left:0">'+esc(u.name)+' · '+u.n+' RSSPs · '+fmt(u.ga)+' GA</td></tr>'+u.rs.slice().sort(function(a,b){return b.ga-a.ga}).map(function(r){var s=r.st,rg=0,ag=0,ra=0;r.daily.forEach(function(d){rg+=d.rfo||0;ag+=d.agent||0;if((d.rfo||0)>=1)ra++});return '<tr><td class="name"><button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button><small>'+esc(r.dh)+'</small></td><td><b>'+fmt(r.ga)+'</b></td><td>'+grCell(r.ga,r.lmGa)+'</td><td>'+fmt(ag)+'</td><td>'+fmt(rg)+'</td><td><span class="pill '+(ra>=cal.elapsed*.9?'good':ra>=cal.elapsed*.75?'warn':'crit')+'">'+ra+'</span><span class="note">/'+cal.elapsed+'</span></td><td>'+fmt(r.rep)+'</td><td>'+(r.wifi?fmt(r.wifi):'<span class="gac r">0</span>')+'</td><td>'+(s?(s.zero?'<span class="gac r">Zero Stock</span>':'<span class="gac g">Okay</span>'):'–')+'</td></tr>'}).join('')}).join('')+'</tbody></table></div></section>';
+  h+='<section class="section"><div class="sechead"><h2>RSSPs by SUP</h2><span class="note">Every KPI for each live RSSP</span></div><p class="note" style="margin:0 0 6px">RFO active days = days this month the RFO made at least 1 GA, out of '+cal.elapsed+' days. Green at 90% of days or more, yellow from 75%, red below.</p>'+tfBar('supr',SUPS.map(function(u){return ['sup_'+tfKey(u.name),'SUP: '+u.name]}).concat((hasL?[['down','Down vs LMTD'],['up','Up vs LMTD']]:[]).concat([['zfwa','Zero FWA MTD'],['zstk','Zero stock'],['rfolow','RFO active days under 75%'],['agz','Agent GA 0 MTD']])))+'<div class="tablebox short"><table class="compact lb"><thead><tr><th class="name l">RSSP</th><th>GA MTD</th><th>Growth</th><th>Agent GA</th><th>RFO GA</th><th>RFO active days</th><th>Repl.</th><th>FWA</th><th>Zero stock</th></tr></thead><tbody id="tf_supr">'+
+    SUPS.map(function(u){return '<tr class="subhead"><td colspan="9" style="position:sticky;left:0">'+esc(u.name)+' · '+u.n+' RSSPs · '+fmt(u.ga)+' GA</td></tr>'+u.rs.slice().sort(function(a,b){return b.ga-a.ga}).map(function(r){var s=r.st,rg=0,ag=0,ra=0;r.daily.forEach(function(d){rg+=d.rfo||0;ag+=d.agent||0;if((d.rfo||0)>=1)ra++});return '<tr'+tfK(['sup_'+tfKey(u.name),hasL&&r.lmGa!=null&&r.ga<r.lmGa&&'down',hasL&&r.lmGa!=null&&r.ga>r.lmGa&&'up',!r.wifi&&'zfwa',s&&s.zero&&'zstk',ra<cal.elapsed*.75&&'rfolow',!ag&&'agz'])+'><td class="name"><button class="linkbtn" data-open="'+esc(r.code)+'">'+esc(r.name)+'</button><small>'+esc(r.dh)+'</small></td><td><b>'+fmt(r.ga)+'</b></td><td>'+grCell(r.ga,r.lmGa)+'</td><td>'+fmt(ag)+'</td><td>'+fmt(rg)+'</td><td><span class="pill '+(ra>=cal.elapsed*.9?'good':ra>=cal.elapsed*.75?'warn':'crit')+'">'+ra+'</span><span class="note">/'+cal.elapsed+'</span></td><td>'+fmt(r.rep)+'</td><td>'+(r.wifi?fmt(r.wifi):'<span class="gac r">0</span>')+'</td><td>'+(s?(s.zero?'<span class="gac r">Zero Stock</span>':'<span class="gac g">Okay</span>'):'–')+'</td></tr>'}).join('')}).join('')+'</tbody></table></div></section>';
   /* share */
   var t=['*Supervisor Performance (RSSP) · '+where+'*','MTD to '+asof+(hasL?' · growth vs LMTD':''),''];
   SUPS.forEach(function(u,i){var b=bc(u),g=gp(u.ga,u.lmGa);t.push('*'+(i+1)+'. '+u.name+'* · '+u.n+' RSSPs');t.push('GA '+fmt(u.ga)+(g==null?'':' ('+(g>=0?'▲':'▼')+Math.abs(g*100).toFixed(0)+'%)')+' · Repl '+fmt(u.rep)+' · FWA '+fmt(u.wifi));t.push('Bike ≥3 KM '+(b==null?'–':pct(b))+(ST?' · 10+5 '+u.sOk+'/'+u.sN+' · Zero stock '+u.sZ:''));t.push('')});
@@ -2755,25 +3361,49 @@ function viewSup(rows,f,cal){
 
 /* ---------- events ---------- */
 function bindCommon(){
+  try{tfBindAll()}catch(e){}
   var mrb=$('monthReport');if(mrb)mrb.addEventListener('click',monthReport);
   var nps=$('npShare');if(nps)nps.addEventListener('click',function(){npExportImage('rfo')});
+  var lbi=$('lbImg');if(lbi){lbi.addEventListener('click',lbExportImage);if(!window.XLSX)loadXLSX().catch(function(){})}
+  xpBind('wmsd',wmsdImage,wmsdExcel);
+  var lbx=$('lbXls');if(lbx)lbx.addEventListener('click',lbExportXlsx);
+  var lbq=$('lbQ'),lbk=$('lbK');if(lbq||lbk){var f0=(S.lbF||{})[S.lbRole];if(f0){if(lbq)lbq.value=f0.q||'';if(lbk&&[].some.call(lbk.options,function(o){return o.value===f0.k}))lbk.value=f0.k;['lbGa','lbPp','lbRp'].forEach(function(id,j){var el=$(id),v=f0.r&&f0.r[j];if(el&&v&&[].some.call(el.options,function(o){return o.value===v}))el.value=v})}
+    if(lbq)lbq.addEventListener('input',lbApply);if(lbk)lbk.addEventListener('change',lbApply);['lbGa','lbPp','lbRp'].forEach(function(id){var el=$(id);if(el)el.addEventListener('change',lbApply)});var lbc=$('lbClr');if(lbc)lbc.addEventListener('click',function(){lbq.value='';lbk.value='';['lbGa','lbPp','lbRp'].forEach(function(id){var el=$(id);if(el)el.value=''});lbApply()});lbApply()}
+  var lbz=$('lbZd');if(lbz)lbz.addEventListener('change',function(){S.lbZero=S.lbZero||{};S.lbZero[lbz.getAttribute('data-role')]=lbz.value;render()});
   var npa=$('npAgShare');if(npa)npa.addEventListener('click',function(){npExportImage('agent')});
   var lsh=$('liveShare');if(lsh)lsh.addEventListener('click',liveImage);
   var nrs=$('npRsspShare');if(nrs)nrs.addEventListener('click',npRsspImage);
-  var zs=$('zeroShare');if(zs)zs.addEventListener('click',zeroExportImage);
+  var zx=$('zeroXls'),tx=$('trkXls');if(zx)zx.addEventListener('click',function(){stkExportXlsx('zero')});if(tx)tx.addEventListener('click',function(){stkExportXlsx('trk')});if((zx||tx)&&!window.XLSX)loadXLSX().catch(function(){});
+  xpBind('bkMiss',bkMissImage,bkMissExcel);
+  xpBind('iddbX',iddbXImage,iddbXExcel);
+  xpBind('fkP',fkPImage,fkPExcel);
+  xpBind('kpiLog',kpiLogImage,kpiLogExcel);
+  xpBind('fifo',fifoImage,fifoExcel);
+  xpBind('oldStk',oldStkImage,oldStkExcel);
+  xpBind('dhStk',dhStkImage,dhStkExcel);
+  xpBind('wifiDh',wifiDhImage,wifiDhExcel);
+  main.querySelectorAll('details[data-fold]').forEach(function(d){d.addEventListener('toggle',function(){S.baseOpen=S.baseOpen||{};S.baseOpen[d.getAttribute('data-fold')]=d.open})});
+  var zs=$('zeroShare');if(zs)zs.addEventListener('click',function(){zeroExportImage('zero')});
+  var tsh=$('trkShare');if(tsh)tsh.addEventListener('click',function(){zeroExportImage('trk')});
   var q=function(sel,fn){main.querySelectorAll(sel).forEach(fn)};
+  var wkShow=function(b){var t=$('wkTip');if(!t||!b)return;var p=b.getAttribute('data-wk').split('|'),v=+p[1],w=p[2]===''?null:+p[2],g=w?v/w-1:null;
+    document.querySelectorAll('.wkday.sel').forEach(function(x){x.classList.remove('sel')});b.classList.add('sel');
+    t.innerHTML='<b>'+esc(p[0])+'</b>'+(p[4]==='1'?' <span class="note">(off day)</span>':'')+': <b class="wkv">'+fmt(v)+' GA</b>'+(w!=null?' · Same day a week before ('+esc(p[3])+'): <b>'+fmt(w)+'</b>'+(w?' · <span class="'+(g>0.005?'gup':g<-0.005?'gdn':'')+'">'+(v-w>0?'+':'')+fmt(v-w)+' ('+(g>0?'+':'')+Math.round(g*100)+'%)</span>':''):'')};
+  q('.wkday[data-wk]',function(b){b.addEventListener('click',function(){wkShow(b)})});wkShow(document.querySelector('.wkday.sel[data-wk]'));
   q('[data-open]',function(b){b.addEventListener('click',function(){S.sel=b.getAttribute('data-open');S.tab='rssp';tryLS('tab',S.tab);render();window.scrollTo({top:0})})});
   q('[data-goto]',function(b){b.addEventListener('click',function(){S.tab=b.getAttribute('data-goto');render()})});
   q('#fifoCsv',function(b){b.addEventListener('click',function(){var c=(S._fifoCsv||[]).map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+c],{type:'text/csv'}));a.download='fifo-sims-before-2023.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)})});
   var ds=$('dcmSave');if(ds)ds.addEventListener('click',function(){if(S.masterRedacted){setStatus('dcmStatus','Loading your private settings first… tap Save again.','');loadData();return}
-    var g=function(k){return Math.max(0,+$('dw_'+k).value||0)},m=Object.assign({},S.master);delete m.redacted;m.dcm={man:(S.master.dcm&&S.master.dcm.man)||{},w:{ga:g('ga'),fwa:g('fwa'),bike:g('bike'),rfo:g('rfo'),agent:g('agent'),gift:g('gift'),rsspT:g('rsspT')},rsspN:Math.max(1,+$('dw_rn').value||DCM_DEF.rsspN),rfoWD:Math.min(31,Math.max(1,+$('dw_wd').value||DCM_DEF.rfoWD)),bikeDays:Math.min(31,Math.max(1,+$('dw_bd').value||DCM_DEF.bikeDays))};m.updatedAt=new Date().toISOString();
+    var g=function(k){return Math.max(0,+$('dw_'+k).value||0)},m=Object.assign({},S.master);delete m.redacted;m.dcm=Object.assign({},S.master.dcm||{},{man:(S.master.dcm&&S.master.dcm.man)||{},w:{ga:g('ga'),fwa:g('fwa'),bike:g('bike'),rfo:g('rfo'),agent:g('agent'),gift:g('gift')},rfoWD:Math.min(31,Math.max(1,+$('dw_wd').value||DCM_DEF.rfoWD)),bikeDays:Math.min(31,Math.max(1,+$('dw_bd').value||DCM_DEF.bikeDays)),incAmt:Math.max(0,+$('dw_inc').value||DCM_DEF.incAmt)});m.updatedAt=new Date().toISOString();
     ds.disabled=true;setStatus('dcmStatus','Saving…');apiSave({kind:'master',data:m}).then(function(){S.master=m;render()}).catch(function(e){setStatus('dcmStatus','Could not save: '+((e&&e.message)||e),'err');ds.disabled=false})});
   var dms=$('dcmManSave');if(dms)dms.addEventListener('click',function(){if(S.masterRedacted){setStatus('dmStatus','Loading your private settings first… tap Save again.','');loadData();return}
     var v=function(id){var x=$(id).value.trim();return x===''?null:Math.max(0,+x)},m=Object.assign({},S.master);delete m.redacted;m.dcm=Object.assign({},m.dcm||{});m.dcm.man=Object.assign({},m.dcm.man||{});
-    m.dcm.man[S.meta.month]={agQ:v('dm_agQ'),agN:v('dm_agN'),agT:v('dm_agT'),gift:v('dm_gift'),at:new Date().toISOString()};m.updatedAt=new Date().toISOString();
+    m.dcm.man[S.meta.month]={agQ:v('dm_agQ'),agN:v('dm_agN'),gift:v('dm_gift'),at:new Date().toISOString()};m.updatedAt=new Date().toISOString();
     dms.disabled=true;setStatus('dmStatus','Saving…');apiSave({kind:'master',data:m}).then(function(){S.master=m;render()}).catch(function(e){setStatus('dmStatus','Could not save: '+((e&&e.message)||e),'err');dms.disabled=false})});
   q('[data-bankmet]',function(b){b.addEventListener('click',function(){S.bankMet=b.getAttribute('data-bankmet');render()})});
   q('[data-bankspan]',function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-bankspan');S.bankSpan=v==='all'?'all':+v;render()})});
+  q('[data-bankx]',function(b){b.addEventListener('click',function(){bankPplExcel(b.getAttribute('data-bankx'))})});
+  q('#bankBpFill',function(b){b.addEventListener('click',bankBpBackfill)});
   q('#bankCsv',function(b){b.addEventListener('click',function(){var c=(S._bankCsv||[]).map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+c],{type:'text/csv'}));a.download='data-bank-'+(S.bankMet||'ga')+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)})});
   q('[data-stkf]',function(b){b.addEventListener('click',function(){S.stkF=b.getAttribute('data-stkf');render()})});
   q('[data-stkb]',function(b){b.addEventListener('click',function(){S.stkB=b.getAttribute('data-stkb');render()})});
@@ -2782,6 +3412,12 @@ function bindCommon(){
   q('[data-sort]',function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-sort');S.sort=S.sort.key===k?{key:k,dir:-S.sort.dir}:{key:k,dir:k==='name'||k==='rank'?1:-1};render()})});
   var ma=$('moreAlerts');if(ma)ma.addEventListener('click',function(){S.showAllAlerts=!S.showAllAlerts;render()});
   var sel=$('selR');if(sel)sel.addEventListener('change',function(){S.sel=sel.value;render()});
+  var rq=$('rsspQ');if(rq){var pickR=function(c){var I=(S._rsspIdx||[]).filter(function(x){return x.c===c})[0];S.sel=c;S.rsspQ='';if(I&&S.area!=='All'&&I.a!==S.area)S.area='All';render();window.scrollTo({top:0})};
+    var runR=function(){S.rsspQ=rq.value;var terms=(rq.value||'').toLowerCase().split(/\s+/).filter(Boolean),res=$('rsspQres');if(!res)return;if(!terms.length){res.innerHTML='';return}
+      var m=(S._rsspIdx||[]).filter(function(x){return terms.every(function(t){return x.q.indexOf(t)>=0})}).sort(function(a,b){return a.n.localeCompare(b.n)});
+      res.innerHTML=m.length?'<div class="note">'+m.length+' RSSP'+(m.length===1?'':'s')+' found'+(m.length>8?' · showing 8':'')+'</div>'+m.slice(0,8).map(function(x){return '<button class="qitem" data-rpick="'+esc(x.c)+'"><b>'+esc(x.n)+'</b><span>'+esc([x.t,x.a,x.s,x.c].filter(Boolean).join(' · '))+'</span><span class="qga">GA '+fmt(x.ga)+'</span></button>'}).join(''):'<div class="note">No RSSP matches “'+esc(rq.value)+'”</div>';
+      res.querySelectorAll('[data-rpick]').forEach(function(b){b.addEventListener('click',function(){pickR(b.getAttribute('data-rpick'))})})};
+    rq.addEventListener('input',runR);rq.addEventListener('keydown',function(e){if(e.key==='Enter'){var f=$('rsspQres')&&$('rsspQres').querySelector('[data-rpick]');if(f)f.click()}else if(e.key==='Escape'){rq.value='';runR()}});if(rq.value)runR()}
   if(S.tab==='setup'&&S.canEdit){bindSetup();bindGateAdmin()}
   q('details[data-ak]',function(d){d.addEventListener('toggle',function(){S.openA[d.getAttribute('data-ak')]=d.open;var t=d.querySelector('.atoggle');if(t)t.textContent=d.open?'Hide names ▴':'Show names ▾'})});
   var ib=$('imgBtn');if(ib)ib.addEventListener('click',shareImage);
@@ -2815,6 +3451,8 @@ function bindSetup(){
   ['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over')})});
   ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over')})});
   drop.addEventListener('drop',function(e){if(e.dataTransfer.files.length)handleFiles(e.dataTransfer.files)});
+  if($('closeBtn'))$('closeBtn').addEventListener('click',function(){var c=$('closeSel').value;if(!c){setStatus('closeSt','Pick an RSSP first.','err');return}setRsspClosed(c,true)});
+  main.querySelectorAll('[data-reopen]').forEach(function(b){b.addEventListener('click',function(){setRsspClosed(b.getAttribute('data-reopen'),false)})});
   if($('saveMaster'))$('saveMaster').addEventListener('click',saveMaster);
   if($('addBtn'))$('addBtn').addEventListener('click',function(){
     var c=$('addCode').value.trim();if(!c){setStatus('mStatus','Enter the retailer code first.','err');return}
@@ -2851,12 +3489,17 @@ function processFile(file){
     return writeMonths(months,keys);
   };
   setStatus('upStatus','Reading '+file.name+'…');
+  /* WMS (QMS) summary report: an HTML page saved as .xls, with Branch Name and Number of Days */
+  if(/\.(xls|html?)$/i.test(file.name))return file.slice(0,60000).text().then(function(head){if(/<html|<table/i.test(head)&&/Number of Days/i.test(head)&&/Branch Name/i.test(head))return file.text().then(function(t){return handleWmsHtml(t,file.name)});return processBook()});
+  return processBook();
+  function processBook(){
   if(/\.(tar|gz|zip|rar|7z|pdf|jpe?g|png)$/i.test(file.name))return Promise.reject(new Error(file.name+' is a '+file.name.split('.').pop().toUpperCase()+' file. Upload the .csv or .xlsx report itself.'));
   if(!/\.(xlsx|xlsm|xls|xlsb)$/i.test(file.name)){
     return file.text().then(function(t){var p=handleBikeCsv(file,t);if(p)return p;
       return loadXLSX().then(function(X){var wb=X.read(t,{type:'string',cellDates:true,dense:true});var ws=wb.Sheets[wb.SheetNames[0]];return parse(X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}))})});
   }
   return loadXLSX().then(function(X){return file.arrayBuffer().then(function(buf){var wb=X.read(buf,{type:'array',cellDates:true,dense:true});var ts=findTargetSheet(wb,X),dt=findDhTargetSheet(wb,X);if(ts||dt)return {target:ts,dhTarget:dt};var ws=wb.Sheets[wb.SheetNames[0]];for(var si=0;si<wb.SheetNames.length;si++){var rr=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[si]],{header:1,raw:true,defval:null});if(findBaseHeader(rr)>=0)return rr}return X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null})})}).then(function(r){if(r&&(r.target||r.dhTarget)){var msgs=[];return (r.target?handleTargetRows(r.target,file.name).then(function(x){msgs.push(x)}):Promise.resolve()).then(function(){return r.dhTarget?handleDhTargetRows(r.dhTarget,file.name).then(function(x){msgs.push(x)}):null}).then(function(){return msgs.join(' ')})}return parse(r)});
+  }
 }
 /* several files: bike mapping first, then the distance report, then Activation Details */
 function handleFiles(list){
@@ -2871,7 +3514,7 @@ function handleFile(file){handleFiles([file])}
 function writeMonths(months,keys){
   var now=new Date().toISOString(),newCodes={},chain=Promise.resolve();
   keys.forEach(function(mk){var M=months[mk];M.meta.uploadedAt=now;Object.keys(M.rssp).forEach(function(c){newCodes[c]=M.rssp[c]});
-    chain=chain.then(function(){setStatus('upStatus','Saving '+Object.keys(M.rssp).length+' RSSPs for '+mk+'…');return apiSave({kind:'month',month:mk,data:{meta:M.meta,rssp:M.rssp}})}).then(function(){return apiSave({kind:'bankauto',month:mk,asOf:M.meta.asOf,full:+M.meta.asOf.slice(8,10)>=M.meta.daysInMonth,data:bankAutoFrom(M)}).catch(function(){})});});
+    chain=chain.then(function(){setStatus('upStatus','Saving '+Object.keys(M.rssp).length+' RSSPs for '+mk+'…');return apiSave({kind:'month',month:mk,data:{meta:M.meta,rssp:M.rssp},bank:{asOf:M.meta.asOf,full:+M.meta.asOf.slice(8,10)>=M.meta.daysInMonth,data:bankAutoFrom(M),bp:bankBpOf(M.meta)}})});});
   return chain.then(function(){return S.masterRedacted?loadData():null}).then(function(){
     if(S.masterRedacted)throw new Error('Could not load your private targets. Sign in as admin again and re-upload.');
     var rs=Object.assign({},S.master.rssps||{}),n=0;
@@ -3043,6 +3686,101 @@ function bindGateAdmin(){
     gatePost({action:'setpin',pin:p}).then(function(j){if(j.on){$('gateNew').value='';show(true,true);msg('PIN saved. Share it in your team group. Phones using an older PIN must enter the new one. It can take up to 10 minutes to apply everywhere.')}else msg(j.error||'Could not save.',1)})});
   $('gateOff').addEventListener('click',function(){if(!confirm('Turn the PIN off? The site will be open to anyone with the link.'))return;gatePost({action:'off'}).then(function(j){if(j.on===false){show(false,true);msg('PIN turned off. The site is open again.')}else msg(j.error||'Could not turn it off.',1)})});
 }
+/* ---------- Export kit: 8K single-table and 4K multi-table picture makers and one Excel maker for any table ----------
+   xpImage(o)  o = {title, sub, file, status, rows, name:{v(r), s(r)}, cols:[{t:'KM on\n3 Nov', w:1, v(r), tone(r) -> 'g'|'a'|'r'|'', bold}], note}
+   xpExcel(o)  o = {title, sheet, file, status, head:[...], rows:[[...]], widths:[...]}
+   Both open the phone's share menu when it can take a file, otherwise they download. */
+function xpDeliver(file,title,ST,kind){
+  var down=function(){var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);setStatus(ST,kind+' downloaded.','ok')};
+  var can=function(f){try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+  if(can(file))navigator.share({files:[file],title:title}).then(function(){setStatus(ST,kind+' shared.','ok')}).catch(function(e){if(e&&e.name==='AbortError')setStatus(ST,'Sharing cancelled.','');else down()});
+  else down();
+}
+/* draws one table at layout y "top" (its header row); returns the y just below it */
+function xpTable(x,W,P,top,o){
+  var L=o.rows,RH=100,F="'Barlow Condensed','Segoe UI',Arial,sans-serif",B="'Source Sans 3','Segoe UI',Arial,sans-serif";
+  var cols=o.cols,nameX=P+90,nameW=o.nameW||560,x0=nameX+nameW+20,tw=cols.reduce(function(a,c){return a+(c.w||1)},0),uw=(W-P-20-x0)/tw,cx=[],acc=x0;cols.forEach(function(cl){var w=(cl.w||1)*uw;cx.push(acc+w/2);acc+=w});
+  x.fillStyle='#FFFFFF';x.strokeStyle='#DCE3EA';x.lineWidth=2;x.beginPath();if(x.roundRect)x.roundRect(P,top-56,W-2*P,105+L.length*RH,24);else x.rect(P,top-56,W-2*P,105+L.length*RH);x.fill();x.stroke();
+  var ctr=function(t,cxx,y){x.textAlign='center';x.fillText(t,cxx,y);x.textAlign='left'};
+  var fit=function(s,w){s=String(s==null?'':s);if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'};
+  x.fillStyle='#5A6570';x.font='700 26px '+B;ctr('#',P+45,top);x.fillText((o.nameHead||'Name').toUpperCase(),nameX,top);
+  cols.forEach(function(cl,i){var ls=String(cl.t).toUpperCase().split('\n');if(ls.length>1){ctr(ls[0],cx[i],top-15);ctr(ls[1],cx[i],top+15)}else ctr(ls[0],cx[i],top)});x.fillStyle='#E3E8EE';x.fillRect(P,top+30,W-2*P,3);
+  var TONE={g:['#D7F7E8','#0E7A52'],a:['#FFF1CC','#8A5A00'],r:['#FDE2E0','#B42318'],b:['#E3EEFB','#0B5FA8']};
+  var pill=function(t,cxx,y,tn,mw){x.font='700 30px '+B;t=fit(t,mw-40);var w=x.measureText(t).width+34;x.fillStyle=TONE[tn][0];x.beginPath();if(x.roundRect)x.roundRect(cxx-w/2,y-30,w,48,24);else x.rect(cxx-w/2,y-30,w,48);x.fill();x.fillStyle=TONE[tn][1];ctr(t,cxx,y+4)};
+  var n=0;L.forEach(function(r,i){var y=top+78+i*RH,dim=r&&r.dim;if(i){x.fillStyle='#EDF1F5';x.fillRect(P+16,y-50,W-2*P-32,2)}
+    if(r&&r.tot){x.fillStyle='#EEF2F6';x.fillRect(P+2,y-50,W-2*P-4,RH)}else{n++;x.fillStyle='#8A949E';x.font='700 32px '+B;ctr(String(n),P+45,y+4)}/* a row with tot:1 is a Total row: shaded, no number */
+    x.fillStyle=dim?'#8A949E':'#141C24';x.font='700 36px '+B;var sub=o.name.s&&!(r&&r.tot)?o.name.s(r):'';x.fillText(fit(o.name.v(r),nameW),nameX,sub?y-4:y+10);
+    if(sub){x.fillStyle='#0B5FA8';x.font='600 26px '+B;x.fillText(fit(sub,nameW),nameX,y+30)}
+    cols.forEach(function(cl,k){var v=cl.v(r),t=v==null||v===''?'–':String(v),tn=cl.tone?cl.tone(r):'',mw=(cl.w||1)*uw;
+      if(tn&&TONE[tn])pill(t,cx[k],y,tn,mw);else{x.fillStyle=dim?'#8A949E':'#141C24';x.font=(cl.bold||(r&&r.tot)?'700':'500')+' 32px '+B;ctr(fit(t,mw-16),cx[k],y+6)}})});
+  return top-56+105+L.length*RH;
+}
+function xpHead(x,W,P,o){
+  var F="'Barlow Condensed','Segoe UI',Arial,sans-serif",B="'Source Sans 3','Segoe UI',Arial,sans-serif";
+  x.fillStyle='#F4F7FA';x.fillRect(0,0,W,o.H);var g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#E4002B');g.addColorStop(.55,'#F0447A');g.addColorStop(1,'#FFA62B');x.fillStyle=g;x.fillRect(0,0,W,14);
+  var lg=document.querySelector('img.logo');if(lg&&lg.complete&&lg.naturalWidth){var lh=120,lw=lh*lg.naturalWidth/lg.naturalHeight;x.drawImage(lg,W-P-lw,50,lw,lh)}
+  x.fillStyle='#141C24';x.font='800 72px '+F;x.fillText(o.title,P,120);
+  x.fillStyle='#5A6570';x.font='500 34px '+B;x.fillText(o.sub||'',P,175);
+}
+function xpFoot(x,W,P,o){var B="'Source Sans 3','Segoe UI',Arial,sans-serif";x.fillStyle='#8A949E';x.font='500 28px '+B;if(o.note)x.fillText(o.note,P,o.H-80);x.fillText('RSSP Business Tracker · '+location.host,P,o.H-40)}
+function xpCanvas(W,H,px){var K=Math.min(px/W,16000/H),c=document.createElement('canvas');c.width=Math.round(W*K);c.height=Math.round(H*K);var x=c.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';return {c:c,x:x}}
+function xpSend(c,o){setStatus(o.status,'Preparing the picture…');c.toBlob(function(b){xpDeliver(new File([b],o.file+'.png',{type:'image/png'}),o.title,o.status,'Picture')},'image/png')}
+function xpImage(o){
+  var L=o.rows||[];if(!L.length)return;
+  var W=2400,P=60,top=300,H=top+95+L.length*100+130,C=xpCanvas(W,H,7680),x=C.x;o.H=H;
+  xpHead(x,W,P,o);xpTable(x,W,P,top,o);xpFoot(x,W,P,o);xpSend(C.c,o);
+}
+/* several tables in one picture: o.blocks=[{h, rows, name, cols, nameHead, nameW}]; o.px = output width (default 3840, 4K) */
+function xpImageMulti(o){
+  var bl=(o.blocks||[]).filter(function(b){return b.rows&&b.rows.length});if(!bl.length)return;
+  var W=2400,P=60,H=230;bl.forEach(function(b){H+=90+105+b.rows.length*100+50});H+=110;
+  var C=xpCanvas(W,H,o.px||3840),x=C.x,y=230,F="'Barlow Condensed','Segoe UI',Arial,sans-serif",B="'Source Sans 3','Segoe UI',Arial,sans-serif";o.H=H;
+  xpHead(x,W,P,o);
+  bl.forEach(function(b){x.fillStyle='#141C24';x.font='800 52px '+F;x.fillText(b.h,P,y+50);if(b.hs){var hw=x.measureText(b.h).width;x.fillStyle='#5A6570';x.font='500 30px '+B;x.fillText(b.hs,P+hw+24,y+50)}
+    y=xpTable(x,W,P,y+90+56,b)+50});
+  xpFoot(x,W,P,o);xpSend(C.c,o);
+}
+function xpExcel(o){
+  var build=function(X){var SH=o.sheets||[{name:o.sheet||o.title,head:o.head,rows:o.rows,widths:o.widths}],wb=X.utils.book_new(),ws,csv=[];
+    SH.forEach(function(q){ws=X.utils.aoa_to_sheet([q.head].concat(q.rows));ws['!cols']=q.head.map(function(h,i){return {wch:(q.widths&&q.widths[i])||Math.max(10,String(h).length+2)}});X.utils.book_append_sheet(wb,ws,String(q.name).slice(0,31));csv.push((SH.length>1?q.name+'\n':'')+X.utils.sheet_to_csv(ws))});
+    var xf=new File([X.write(wb,{bookType:'xlsx',type:'array'})],o.file+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    var can=function(f){try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+    if(!can(xf)){var cf=new File(['﻿'+csv.join('\n\n')],o.file+'.csv',{type:'text/csv'});if(can(cf)){xpDeliver(cf,o.title,o.status,'Spreadsheet (CSV)');return}}
+    xpDeliver(xf,o.title,o.status,'Excel file')};
+  var fail=function(e){setStatus(o.status,'Could not make the Excel file: '+(e&&e.message||e),'err')};
+  if(window.XLSX){try{build(window.XLSX)}catch(e){fail(e)}return}
+  setStatus(o.status,'Preparing the Excel file…');loadXLSX().then(function(X){try{build(X)}catch(e){fail(e)}}).catch(fail);
+}
+/* the two buttons, ready to drop into a section header; wire them with xpBind(id, imageFn, excelFn) */
+function xpButtons(id){return '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="imgbtn" type="button" id="'+id+'Img"><span aria-hidden="true">🖼️</span> Share as picture</button><button class="imgbtn" type="button" id="'+id+'Xls"><span aria-hidden="true">📊</span> Excel</button></span>'}
+function xpBind(id,img,xls){var a=$(id+'Img'),b=$(id+'Xls');if(a)a.addEventListener('click',img);if(b){b.addEventListener('click',xls);if(!window.XLSX)loadXLSX().catch(function(){})}}
+/* Table search + KPI filter kit. tfBar(id,opts) above a table whose tbody is id="tf_<id>";
+   each data row carries tfK([...keys]) and optionally data-i (index into an export list registered with tfReg). */
+function tfBar(id,opts,ph){return '<div class="lbtool" data-tf="'+id+'"><input type="search" class="tfq" placeholder="🔍 '+esc(ph||'Search name, RSSP or code')+'" autocomplete="off">'+
+  (opts&&opts.length?'<select class="tfk"><option value="">All KPIs</option>'+opts.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('')+'</select>':'')+
+  '<button class="linkbtn tfc" type="button" style="visibility:hidden">Clear</button><span class="note tfn"></span></div>'}
+function tfK(keys){return ' data-tk=" '+keys.filter(Boolean).join(' ')+' "'}
+function tfKey(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'_')}
+function tfReg(id,obj,key){S.tfX=S.tfX||{};S.tfX[id]={obj:obj,key:key,all:obj[key].slice()}}
+function tfApply(bar){var id=bar.getAttribute('data-tf'),tb=$('tf_'+id);if(!tb)return;
+  var q=bar.querySelector('.tfq'),ks=bar.querySelector('.tfk'),qv=q.value.trim().toLowerCase(),kv=ks?ks.value:'',on=!!(qv||kv),W=qv?qv.split(/\s+/):[];
+  S.tfF=S.tfF||{};S.tfF[id]={q:q.value,k:kv};
+  var trs=[].slice.call(tb.children),n=0,shown=0,idx={},no=0,sub=null,subN=0;
+  var closeSub=function(){if(sub)sub.style.display=subN?'':'none'};
+  trs.forEach(function(tr){
+    if(tr.classList.contains('subhead')){closeSub();sub=tr;subN=0;return}
+    if(tr.classList.contains('tot')){tr.style.display=on?'none':'';return}
+    var tk=tr.getAttribute('data-tk');if(tk==null)return;n++;
+    var txt=tr.textContent.toLowerCase(),ok=(!kv||tk.indexOf(' '+kv+' ')>=0)&&W.every(function(w){return txt.indexOf(w)>=0});
+    tr.style.display=ok?'':'none';if(ok){shown++;subN++;var di=tr.getAttribute('data-i');if(di!=null)idx[di]=1;var rk=tr.querySelector('td.rank');if(rk)rk.textContent=++no}});
+  closeSub();
+  var X=S.tfX&&S.tfX[id];if(X)X.obj[X.key]=on?X.all.filter(function(r,i){return idx[i]}):X.all.slice();
+  bar.querySelector('.tfn').innerHTML=on?'<b>'+shown+'</b> of '+n+' shown'+(shown?'':' · nobody matches'):'';
+  bar.querySelector('.tfc').style.visibility=on?'visible':'hidden'}
+function tfBindAll(){[].forEach.call(document.querySelectorAll('[data-tf]'),function(bar){var id=bar.getAttribute('data-tf'),q=bar.querySelector('.tfq'),ks=bar.querySelector('.tfk'),f=(S.tfF||{})[id];
+  if(f){q.value=f.q||'';if(ks&&[].some.call(ks.options,function(o){return o.value===f.k}))ks.value=f.k}
+  var go=function(){tfApply(bar)};q.addEventListener('input',go);if(ks)ks.addEventListener('change',go);
+  bar.querySelector('.tfc').addEventListener('click',function(){q.value='';if(ks)ks.value='';go()});go()})}
 /* ---------- data wiring (Vercel API) ---------- */
 var NETMSG='Could not reach the server. Check your internet connection and try again.';
 function fetchRetry(url,opts,tries){tries=tries==null?2:tries;return fetch(url,opts).catch(function(e){if(tries<=0)throw new Error(NETMSG);return new Promise(function(r){setTimeout(r,2000)}).then(function(){return fetchRetry(url,opts,tries-1)})})}
@@ -3060,9 +3798,9 @@ function loadData(){
       if(!r.ok)throw new Error(j.error||('Server error '+r.status));
       S.err=null;S.months=j.months||[];
       if(!S.month||S.months.indexOf(S.month)<0)S.month=j.month||null;
-      S.meta=j.meta||null;S.docs=j.rssp||{};S.bike=j.bike||{};S.prev=j.prev&&j.prev.meta?j.prev:null;S.stock=j.stock||null;S.staff=j.staff||null;S.apps=j.apps||{list:[]};S.bank=j.bank||null;S.prices=j.prices||null;S.camps=j.camps||{list:[]};S.att=j.att||null;S.base=j.base||null;S.live=j.live||null;S.preview=!!j.preview;gateBanner();
+      S.meta=j.meta||null;S.docs=j.rssp||{};S.bike=j.bike||{};S.prev=j.prev&&j.prev.meta?j.prev:null;S.stock=j.stock||null;S.staff=staffRule(j.staff||null);S.apps=j.apps||{list:[]};S.bank=j.bank||null;S.prices=j.prices||null;S.camps=j.camps||{list:[]};S.att=j.att||null;S.base=j.base||null;S.live=j.live||null;S.preview=!!j.preview;gateBanner();
       if(!S.bmonth||(S.bike.months||[]).indexOf(S.bmonth)<0)S.bmonth=S.bike.month||null;
-      var m=j.master||{};S.masterRedacted=!!m.redacted;S.master={rssps:m.rssps||{},bpRoles:m.bpRoles||{},weights:m.weights||{ga:50,active:25,quality:25},targets:m.targets||{},dcm:m.dcm||null};
+      var m=j.master||{};S.masterRedacted=!!m.redacted;S.master={rssps:m.rssps||{},bpRoles:m.bpRoles||{},weights:m.weights||{ga:50,active:25,quality:25},targets:m.targets||{},dcm:m.dcm||null,wmsd:m.wmsd||null};
       S.loaded.meta=S.loaded.master=S.loaded.docs=true;
       if(S.tab!=='setup'||!main.querySelector('#saveMaster'))render();else renderBand(calendar());
     });
@@ -3071,7 +3809,7 @@ function loadData(){
 function adminLogin(){
   var k=$('adminIn').value.trim();if(!k)return;
   setStatus('adminStatus','Checking…');
-  S.adminKey=k;apiSave({kind:'ping'}).then(function(){tryLS('adminKey',k);S.canEdit=true;S.tab='setup';$('adminBox').hidden=true;$('adminLink').textContent='Sign out of admin';render();loadData()})
+  S.adminKey=k;/* check the key and fetch the admin data at the same time, instead of one after the other */var dl=loadData();apiSave({kind:'ping'}).then(function(){tryLS('adminKey',k);S.canEdit=true;S.tab='setup';$('adminBox').hidden=true;$('adminLink').textContent='Sign out of admin';setStatus('adminStatus','Loading admin data…');render();return dl})
    .catch(function(e){S.adminKey='';setStatus('adminStatus',e.message,'err')});
 }
 function countVisit(){return;
@@ -3082,11 +3820,12 @@ function countVisit(){return;
 }
 function start(){
   var lb=document.getElementById('langBtn');if(lb){lb.addEventListener('click',function(){setLang(LANG==='bn'?'en':'bn')});}if(LANG==='bn'){LANG='en';setLang('bn')}else langLabel();
-  var hs=(location.hash||'').slice(1);if(hs==='bp')hs='rfo';S.tab=/^(overview|brief|board|rssp|rfo|agent|sup|wifi|stock|quality|live|bike|bikestat|bikes|faulty|camp|prices|download|dev)$/.test(hs)?hs:'brief';/* every visit opens on Morning Brief, except a device's very first visit, which opens on Developer */
+  var hs=(location.hash||'').slice(1);if(hs==='bp')hs='rfo';S.tab=/^(overview|brief|board|rssp|rfo|agent|sup|wifi|stock|quality|live|bike|bikestat|bikes|faulty|camp|prices|download|dev)$/.test(hs)?hs:'brief';/* visitors who are not signed in as admin open on Developer every time; admin opens on Morning Brief; a link to a tab (#rfo, #stock…) opens that tab */
   
   render();
   $('adminLink').addEventListener('click',function(){if(S.canEdit){S.canEdit=false;S.adminKey='';tryLS('adminKey','');if(S.tab==='setup')S.tab='overview';$('adminLink').textContent='Admin';render();return}$('adminBox').hidden=!$('adminBox').hidden});
-  $('adminBtn').addEventListener('click',adminLogin);
+  /* the admin key sits in its own form, so the phone's password manager links the saved key to it alone and stops offering it on search boxes */
+  $('adminForm').addEventListener('submit',function(e){e.preventDefault();adminLogin()});
   $('pickers').addEventListener('change',function(e){var t=e.target,v=t.value;
     if(t.id==='pkMonth'){S.month=v;S.asOf='';$('dataline').textContent='Loading '+mlabel(v)+'…';loadData()}
     else if(t.id==='pkDay'){S.asOf=S.meta&&v===S.meta.asOf?'':v;render()}
@@ -3097,6 +3836,11 @@ function start(){
   loadData();
   countVisit();
   setInterval(function(){if(document.visibilityState==='visible'&&S.tab!=='setup')loadData()},5*60*1000);
+  /* new version check: when a newer site is published, show a bar to reload (a page left open keeps the old code otherwise) */
+  var myV=(function(){var sc=document.querySelector('script[src*="/app.js?v="]');return sc?sc.getAttribute('src').split('v=')[1]:''})();
+  var checkV=function(){if(!myV||document.getElementById('newVer'))return;fetch('/?vc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/\/app\.js\?v=([\w]+)/);if(m&&m[1]!==myV){var b=document.createElement('button');b.id='newVer';b.type='button';b.className='newver';b.textContent='New version of the tracker is ready · tap to refresh';b.addEventListener('click',function(){location.reload()});document.body.appendChild(b)}}).catch(function(){})};
+  setInterval(function(){if(document.visibilityState==='visible')checkV()},2*60*1000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkV()});
 }
 start();
 })();
