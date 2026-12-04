@@ -213,6 +213,29 @@ footer p{margin:0 0 6px;max-width:68ch}
 .sliders label{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600}
 .sliders input{width:100%;accent-color:var(--accent)}
 .hint{font-size:13px;color:var(--muted);text-align:center;margin:0}
+.cam{background:#000;color:#fff;gap:12px}
+.cam .mbar button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+.cam .mbar button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cam .mbar button:disabled{opacity:.45}
+.cam .mbar strong{color:#fff}
+.camview{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;border-radius:14px;overflow:hidden;background:#000}
+.camview video{width:100%;height:100%;object-fit:contain;display:block}
+.camview .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.camview .flash.on{opacity:.75;transition:none}
+.camview .cmsg{position:absolute;inset:auto 12px 12px;text-align:center;font-size:14px;color:#fff;background:rgba(0,0,0,.55);padding:8px 12px;border-radius:10px}
+.cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;max-width:520px;width:100%;margin:0 auto}
+.camthumb{justify-self:start;position:relative;width:56px;height:72px;padding:0;border-radius:10px;overflow:hidden;background:#222;border:2px solid rgba(255,255,255,.6)}
+.camthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.camthumb span{position:absolute;right:2px;top:2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font:700 12px/20px var(--mono)}
+.camthumb:disabled{opacity:.35}
+.shutter{width:76px;height:76px;padding:0;border-radius:50%;background:#fff;border:6px solid rgba(255,255,255,.35);background-clip:padding-box;box-shadow:0 0 0 2px #fff}
+.shutter:active{transform:scale(.94)}
+.shutter:disabled{opacity:.4}
+.camside{justify-self:end;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.camside button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff;font-size:13px;padding:7px 10px}
+.camside button[aria-pressed="true"]{background:#fff;color:#000}
+.edbatch{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:640px;width:100%;margin:0 auto}
+.edbatch span{font-weight:600;font-size:14px;color:var(--muted);text-align:center;flex:1}
 .vstage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:var(--stage);border-radius:14px;overflow:hidden;touch-action:pan-y}
 .sheet{position:relative;background:var(--paper);box-shadow:0 6px 24px var(--shadow);border-radius:2px;overflow:hidden}
 .sheet img{position:absolute;object-fit:fill;display:block}
@@ -261,10 +284,10 @@ footer p{margin:0 0 6px;max-width:68ch}
   <!-- ================= SCAN ================= -->
   <section id="view-scan" role="tabpanel" aria-labelledby="tab-scan" style="display:flex;flex-direction:column;gap:18px">
     <div class="capture">
-      <label class="btn primary" for="camIn">
+      <button type="button" class="btn primary" id="camBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
-        <span>Camera<small>Take a photo of a page</small></span>
-      </label>
+        <span>Camera<small>Snap many pages in a row</small></span>
+      </button>
       <label class="btn" for="galIn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="m21 15-5-5L5 21"/></svg>
         <span>Gallery<small>Pick one or many photos</small></span>
@@ -408,6 +431,9 @@ footer p{margin:0 0 6px;max-width:68ch}
     </div>
     <div class="busy" id="edBusy" hidden>Processing…</div>
   </div>
+  <div class="edbatch" id="edBatch" hidden>
+    <button id="edPrev">‹ Back</button><span id="edBatchTxt"></span><button class="primary" id="edFwd">Next ›</button>
+  </div>
   <div class="tools" id="edCropTools">
     <div class="trow"><button id="edAuto">Auto detect edges</button><button id="edFull">Use full photo</button><button id="edNext" class="primary">Next: Enhance</button></div>
     <p class="hint">Drag the four corners onto the corners of the paper. The page is straightened automatically.</p>
@@ -420,8 +446,28 @@ footer p{margin:0 0 6px;max-width:68ch}
       <label>Brightness <input type="range" id="edBright" min="-50" max="50" value="0"></label>
       <label>Contrast <input type="range" id="edContrast" min="-50" max="50" value="0"></label>
     </div>
+    <p class="hint" id="edLookHint" hidden></p>
     <div class="trow"><button id="edRotL" aria-label="Rotate left">⟲ Rotate</button><button id="edRotR" aria-label="Rotate right">⟳ Rotate</button><button id="edReset">Reset</button><button id="edAll">Use this look on all pages</button></div>
   </div>
+</div>
+
+<!-- ================= CAMERA (many pages in a row) ================= -->
+<div class="modal cam" id="cam" hidden role="dialog" aria-modal="true" aria-labelledby="camTitle">
+  <div class="mbar"><button id="camCancel">Cancel</button><strong id="camTitle">Scan pages</strong><button class="primary" id="camDone" disabled>Done</button></div>
+  <div class="camview">
+    <video id="camVideo" playsinline muted autoplay></video>
+    <div class="flash" id="camFlash"></div>
+    <div class="cmsg" id="camMsg">Starting camera…</div>
+  </div>
+  <div class="cambar">
+    <button class="camthumb" id="camLast" aria-label="Remove last photo" disabled><span id="camN">0</span></button>
+    <button class="shutter" id="camShoot" aria-label="Take photo" disabled></button>
+    <div class="camside">
+      <button id="camTorch" aria-pressed="false" hidden>Flash</button>
+      <button id="camUndo" disabled>Undo last</button>
+    </div>
+  </div>
+  <p class="hint" style="color:#bbb">Take as many pages as you like. Tap Done when finished, then crop and pick a look for all pages together.</p>
 </div>
 
 <!-- ================= PREVIEW ================= -->
@@ -1519,10 +1565,10 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
   $('exName').value = 'Scan ' + today.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'});
   $('scAuto').checked = store.get('auto', '1') === '1';
   $('scAuto').addEventListener('change', e => store.set('auto', e.target.checked ? '1' : '0'));
-  $('scFilter').value = store.get('filter', 'magic');
+  // Every visit starts on Magic Color. (An older version remembered the last look, which left some phones stuck on Grayscale.)
+  $('scFilter').value = 'magic';
   $('scFilter').addEventListener('change', e => {
     const f = e.target.value;
-    store.set('filter', f);
     // Apply the chosen look to every page already scanned, not just to new ones.
     const changed = pages.filter(p => p.filter !== f).map(p => [p, p.filter]);
     if (!changed.length) return;
@@ -1600,9 +1646,144 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
     if (!added.length) snack('Those photos could not be opened. Try JPG or PNG files.', {err:true});
     else snack(`${added.length} page${added.length > 1 ? 's' : ''} added${failed ? `. ${failed} could not be opened` : ''}.`);
     if (openAfter && added.length === 1) openEditor(added[0], 'crop');
+    return added;
   }
 
-  $('camIn').addEventListener('change', e => { const f = e.target.files; if (f && f.length) addImages(f, true); e.target.value = ''; });
+  $('camIn').addEventListener('change', e => {
+    const f = e.target.files;
+    if (f && f.length){
+      if (camOpen()) [...f].forEach(file => camAdd({blob: file, url: URL.createObjectURL(file)}));
+      else addImages(f, true);
+    }
+    e.target.value = '';
+  });
+
+  /* ---------- camera: many pages in a row, then crop all, then pick a look for all ---------- */
+  const cam = {stream: null, shots: [], native: false, torch: false, hist: false};
+  const camOpen = () => !$('cam').hidden;
+  function camMsg(t){ const m = $('camMsg'); m.hidden = !t; if (t) m.textContent = t; }
+  function camSync(){
+    const n = cam.shots.length;
+    $('camN').textContent = n;
+    $('camDone').disabled = !n;
+    $('camDone').textContent = n ? `Done (${n})` : 'Done';
+    $('camUndo').disabled = $('camLast').disabled = !n;
+    $('camTitle').textContent = n ? `${n} page${n > 1 ? 's' : ''} taken` : 'Scan pages';
+    const b = $('camLast'), old = b.querySelector('img'); if (old) old.remove();
+    const last = cam.shots[n - 1];
+    if (last && last.url){ const im = document.createElement('img'); im.alt = ''; im.src = last.url; b.prepend(im); }
+  }
+  function camAdd(shot){
+    if (!shot.ready) shot.ready = Promise.resolve();
+    cam.shots.push(shot); camSync();
+    if (cam.native) camMsg(`Page ${cam.shots.length} added. Tap the round button for the next page, or Done when finished.`);
+  }
+  function camStop(){
+    if (cam.stream){ cam.stream.getTracks().forEach(t => t.stop()); cam.stream = null; }
+    $('camVideo').srcObject = null;
+  }
+  async function camStart(){
+    camStop();
+    cam.native = false;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){ camNative(false); return; }
+    camMsg('Starting camera…'); $('camShoot').disabled = true; $('camVideo').hidden = false;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 3840}, height: {ideal: 2160}}});
+      if (!camOpen()){ s.getTracks().forEach(t => t.stop()); return; }
+      cam.stream = s;
+      const v = $('camVideo'); v.srcObject = s;
+      try { await v.play(); } catch(e){}
+      const tr = s.getVideoTracks()[0];
+      cam.torch = false; $('camTorch').setAttribute('aria-pressed', 'false'); $('camTorch').hidden = true;
+      try {
+        const caps = tr.getCapabilities ? tr.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.includes('continuous')) tr.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
+        $('camTorch').hidden = !caps.torch;
+      } catch(e){}
+      camMsg(''); $('camShoot').disabled = false;
+    } catch(e){
+      camNative(!!e && (e.name === 'NotAllowedError' || e.name === 'SecurityError'));
+    }
+  }
+  function camNative(denied){
+    camStop();
+    cam.native = true; $('camVideo').hidden = true; $('camTorch').hidden = true;
+    camMsg((denied ? 'Camera access is off for this site, so your phone camera app will open instead. ' : '') + 'Tap the round button to take each page. Tap Done when finished.');
+    $('camShoot').disabled = false;
+  }
+  function openCam(){
+    cam.shots = []; camSync();
+    $('cam').hidden = false; lockBody(true);
+    try { history.pushState({pdfsqCam: 1}, ''); cam.hist = true; } catch(e){ cam.hist = false; }
+    camStart();
+  }
+  function closeCam(){
+    if (!camOpen()) return;
+    $('cam').hidden = true; camStop();
+    lockBody(!$('editor').hidden || vwOpen());
+    if (cam.hist){ cam.hist = false; try { history.back(); } catch(e){} }
+  }
+  async function camShoot(){
+    if (cam.native){ $('camIn').click(); return; }
+    const v = $('camVideo'), w = v.videoWidth, h = v.videoHeight;
+    if (!w || !h) return;
+    const c = mk(w, h); c.getContext('2d').drawImage(v, 0, 0, w, h);
+    const fl = $('camFlash'); fl.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove('on')));
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch(e){}
+    const shot = {blob: null, url: null};
+    shot.ready = (async () => {
+      try { shot.url = await toURL(scaled(c, 240), 0.7); shot.blob = await toBlob(c, 0.92); }
+      catch(e){ console.error(e); }
+      finally { c.width = 0; }
+      if (cam.shots.includes(shot)) camSync();
+    })();
+    camAdd(shot);
+  }
+  async function useShots(shots){
+    await Promise.all(shots.map(s => s.ready));
+    const files = shots.filter(s => s.blob).map(s => s.blob);
+    shots.forEach(s => { if (s.url) URL.revokeObjectURL(s.url); });
+    if (!files.length) return;
+    const added = await addImages(files, false);
+    if (added && added.length) startBatch(added);
+  }
+  function camFinish(){
+    const shots = cam.shots; cam.shots = [];
+    closeCam();
+    useShots(shots);
+  }
+  $('camBtn').addEventListener('click', openCam);
+  $('camShoot').addEventListener('click', camShoot);
+  $('camDone').addEventListener('click', camFinish);
+  $('camCancel').addEventListener('click', () => {
+    const shots = cam.shots; cam.shots = [];
+    closeCam();
+    if (!shots.length) return;
+    snack(`${shots.length} photo${shots.length > 1 ? 's' : ''} discarded.`, {
+      action(){ useShots(shots); },
+      onExpire(){ shots.forEach(s => s.ready.then(() => { if (s.url) URL.revokeObjectURL(s.url); })); }
+    });
+  });
+  function camUndo(){
+    const s = cam.shots.pop(); if (!s) return;
+    s.ready.then(() => { if (s.url) URL.revokeObjectURL(s.url); });
+    camSync();
+  }
+  $('camUndo').addEventListener('click', camUndo);
+  $('camLast').addEventListener('click', camUndo);
+  $('camTorch').addEventListener('click', () => {
+    const tr = cam.stream && cam.stream.getVideoTracks()[0]; if (!tr) return;
+    const on = !cam.torch;
+    tr.applyConstraints({advanced: [{torch: on}]}).then(() => { cam.torch = on; $('camTorch').setAttribute('aria-pressed', String(on)); }).catch(() => {});
+  });
+  // Android back button closes the camera and keeps the photos instead of leaving the page.
+  window.addEventListener('popstate', () => { if (camOpen()){ cam.hist = false; if (cam.shots.length) camFinish(); else closeCam(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !camOpen() || cam.native) return;
+    const tr = cam.stream && cam.stream.getVideoTracks()[0];
+    if (!tr || tr.readyState === 'ended') camStart();
+    else { const v = $('camVideo'); if (v.paused) v.play().catch(() => {}); }
+  });
   $('galIn').addEventListener('change', e => { const f = e.target.files; if (f && f.length) addImages(f, false); e.target.value = ''; });
 
   function drawGrid(){
@@ -1667,30 +1848,98 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
 
   /* ---------- editor ---------- */
   let ed = null, cropRAF = 0, enhTimer = 0;
+  // batch: after the camera, step through every page to crop, then every page to pick the look.
+  let batch = null;   // {list, i, stage: 'crop'|'enh', d: {pageId: draft}, look}
   const edCanvas = $('edCanvas'), edBox = $('edBox'), edStage = $('edStage');
   const handles = [...edBox.querySelectorAll('.handle')];
 
   function lockBody(on){ document.body.classList.toggle('locked', on); }
   async function openEditor(p, tab){
     if (vwOpen()) closeViewer();
-    ed = {p, corners: p.corners.map(c => c.slice()), rot: p.rot, filter: p.filter, bright: p.bright, contrast: p.contrast, tab: tab || 'crop', src: null, warped: null, dirtyWarp: true};
-    $('edTitle').textContent = `Page ${pages.indexOf(p) + 1}`;
     $('editor').hidden = false; lockBody(true);
+    await loadEd(p, tab || 'crop');
+    $('edDone').focus();
+  }
+  function releaseEd(){ if (ed){ if (ed.src && ed.src.close) ed.src.close(); if (ed.warped) ed.warped.width = 0; } }
+  async function loadEd(p, tab){
+    releaseEd();
+    const d = (batch && batch.d[p.id]) || p;
+    const me = ed = {p, corners: d.corners.map(c => c.slice()), rot: d.rot, filter: batch ? batch.look : d.filter, bright: d.bright, contrast: d.contrast, tab, src: null, warped: null, dirtyWarp: true};
+    $('edTitle').textContent = `Page ${pages.indexOf(p) + 1}`;
+    syncBatch();
     $('edBusy').hidden = false;
-    try { ed.src = await createImageBitmap(p.srcBlob); }
-    catch(e){ closeEditor(); snack('This page could not be opened for editing.', {err:true}); return; }
+    let src;
+    try { src = await createImageBitmap(p.srcBlob); }
+    catch(e){ if (ed === me){ closeEditor(); snack('This page could not be opened for editing.', {err:true}); } return; }
+    if (ed !== me){ if (src.close) src.close(); return; }
+    ed.src = src;
     $('edBusy').hidden = true;
     syncEnhControls();
     setTab(ed.tab);
-    $('edDone').focus();
   }
   function closeEditor(){
-    $('editor').hidden = true; lockBody(vwOpen());
-    if (ed){ if (ed.src && ed.src.close) ed.src.close(); if (ed.warped) ed.warped.width = 0; }
-    ed = null;
+    $('editor').hidden = true; lockBody(vwOpen() || camOpen());
+    releaseEd();
+    ed = null; batch = null; syncBatch();
   }
+  function saveDraft(){
+    if (!batch || !ed) return;
+    batch.d[ed.p.id] = {corners: ed.corners.map(c => c.slice()), rot: ed.rot, bright: ed.bright, contrast: ed.contrast};
+  }
+  function syncBatch(){
+    const on = !!batch;
+    $('edBatch').hidden = !on;
+    $('edNext').hidden = on; $('edAll').hidden = on;
+    $('edDone').textContent = on ? 'Save all' : 'Done';
+    $('edTabCrop').textContent = on ? '1 · Crop all' : '1 · Crop';
+    $('edTabEnh').textContent = on ? '2 · Look for all' : '2 · Enhance';
+    $('edLookHint').hidden = !(on && batch.stage === 'enh');
+    if (!on) return;
+    const n = batch.list.length, i = batch.i, last = i === n - 1, crop = batch.stage === 'crop';
+    $('edTitle').textContent = `${crop ? 'Crop' : 'Look'} · page ${i + 1} of ${n}`;
+    $('edBatchTxt').textContent = crop ? 'Check the corners' : FILTER_NAMES[batch.look] + ' on all pages';
+    $('edPrev').disabled = crop && i === 0;
+    $('edFwd').textContent = last ? (crop ? 'Next: Look ›' : 'Save all ✓') : 'Next page ›';
+    $('edLookHint').textContent = `The look you pick is used on all ${n} page${n > 1 ? 's' : ''}. Brightness, contrast and rotate change only this page.`;
+  }
+  function startBatch(list){
+    batch = {list, i: 0, stage: 'crop', d: {}, look: $('scFilter').value || 'magic'};
+    openEditor(list[0], 'crop');
+  }
+  async function batchGo(di){
+    if (!batch || !ed || !ed.src) return;
+    saveDraft();
+    const n = batch.list.length;
+    let i = batch.i + di, stage = batch.stage;
+    if (i >= n){ if (stage === 'crop'){ stage = 'enh'; i = 0; } else { batchSave(); return; } }
+    if (i < 0){ if (stage === 'enh'){ stage = 'crop'; i = n - 1; } else return; }
+    batch.i = i; batch.stage = stage;
+    await loadEd(batch.list[i], stage);
+  }
+  function batchSave(){
+    if (!batch) return;
+    saveDraft();
+    const b = batch;
+    let n = 0;
+    b.list.forEach(p => {
+      if (p.gone) return;
+      n++;
+      const d = b.d[p.id] || p;
+      const nv = [d.corners, d.rot, b.look, d.bright, d.contrast];
+      if (JSON.stringify([p.corners, p.rot, p.filter, p.bright, p.contrast]) !== JSON.stringify(nv)){
+        [p.corners, p.rot, p.filter, p.bright, p.contrast] = nv; queueRender(p);
+      }
+    });
+    $('scFilter').value = b.look;
+    closeEditor();
+    snack(`${n} page${n > 1 ? 's' : ''} ready. Tap Preview or Save PDF.`);
+  }
+  $('edPrev').addEventListener('click', () => batchGo(-1));
+  $('edFwd').addEventListener('click', () => batchGo(1));
   function setTab(t){
     if (!ed) return;
+    if (batch && batch.stage !== t){ saveDraft(); batch.stage = t; ed.filter = batch.look; syncEnhControls(); }
+    syncBatch();
     ed.tab = t;
     $('edTabCrop').setAttribute('aria-selected', String(t === 'crop'));
     $('edTabEnh').setAttribute('aria-selected', String(t === 'enh'));
@@ -1785,21 +2034,26 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
     snack(full ? 'Could not find clear page edges. Drag the corners by hand.' : 'Page edges found. Adjust the corners if needed.');
   });
   $('edFull').addEventListener('click', () => { if (!ed) return; ed.corners = fullCorners(ed.src.width, ed.src.height); ed.dirtyWarp = true; drawCrop(); });
-  $('edFilters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b || !ed) return; ed.filter = b.dataset.f; syncEnhControls(); drawEnh(); });
+  $('edFilters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b || !ed) return; ed.filter = b.dataset.f; if (batch){ batch.look = ed.filter; syncBatch(); } syncEnhControls(); drawEnh(); });
   $('edBright').addEventListener('input', e => { if (!ed) return; ed.bright = +e.target.value; drawEnh(); });
   $('edContrast').addEventListener('input', e => { if (!ed) return; ed.contrast = +e.target.value; drawEnh(); });
   $('edRotL').addEventListener('click', () => { if (!ed) return; ed.rot = (ed.rot + 270) % 360; drawEnh(); });
   $('edRotR').addEventListener('click', () => { if (!ed) return; ed.rot = (ed.rot + 90) % 360; drawEnh(); });
-  $('edReset').addEventListener('click', () => { if (!ed) return; ed.filter = 'original'; ed.bright = 0; ed.contrast = 0; syncEnhControls(); drawEnh(); });
+  $('edReset').addEventListener('click', () => { if (!ed) return; ed.filter = 'original'; ed.bright = 0; ed.contrast = 0; if (batch){ batch.look = ed.filter; syncBatch(); } syncEnhControls(); drawEnh(); });
   $('edAll').addEventListener('click', () => {
     if (!ed) return;
     let n = 0;
     pages.forEach(q => { if (q !== ed.p && (q.filter !== ed.filter || q.bright !== ed.bright || q.contrast !== ed.contrast)){ q.filter = ed.filter; q.bright = ed.bright; q.contrast = ed.contrast; queueRender(q); n++; } });
     snack(n ? `${FILTER_NAMES[ed.filter]} applied to ${n} other page${n > 1 ? 's' : ''}.` : 'All pages already use this look.');
   });
-  $('edCancel').addEventListener('click', closeEditor);
+  $('edCancel').addEventListener('click', () => {
+    const wasBatch = !!batch;
+    closeEditor();
+    if (wasBatch) snack('Pages kept with auto crop and Magic Color. Tap Edit on any page to change it.');
+  });
   $('edDone').addEventListener('click', () => {
     if (!ed) return;
+    if (batch){ batchSave(); return; }
     const p = ed.p;
     const changed = JSON.stringify([p.corners, p.rot, p.filter, p.bright, p.contrast]) !== JSON.stringify([ed.corners, ed.rot, ed.filter, ed.bright, ed.contrast]);
     if (changed){ p.corners = ed.corners; p.rot = ed.rot; p.filter = ed.filter; p.bright = ed.bright; p.contrast = ed.contrast; queueRender(p); }
@@ -1894,7 +2148,8 @@ r = {sup: a.sup, con: a.con, len: L, border: false};
   $('vwStage').addEventListener('pointerup', e => { if (swipeX == null) return; const dx = e.clientX - swipeX; swipeX = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
 
   document.addEventListener('keydown', e => {
-    if (!$('editor').hidden){ if (e.key === 'Escape') closeEditor(); return; }
+    if (camOpen()){ if (e.key === 'Escape') $('camCancel').click(); return; }
+    if (!$('editor').hidden){ if (e.key === 'Escape') $('edCancel').click(); return; }
     if (vwOpen()){
       if (e.key === 'Escape') closeViewer();
       else if (e.key === 'ArrowLeft') go(-1);
