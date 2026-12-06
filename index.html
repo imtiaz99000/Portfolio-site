@@ -202,6 +202,7 @@ section.block{padding:84px 0;scroll-margin-top:64px}
 .contact .cta .btn.primary:hover{background:#fff;border-color:#fff;color:var(--ink)}
 .foot{margin-top:56px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14);font-size:.9rem;color:#8FB0AE;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .foot a{color:#B9D3D1}
+.visits{display:inline-flex;align-items:center;gap:8px;font-family:var(--display);color:#B9D3D1}.visits[hidden]{display:none}.visits svg{flex:none;color:var(--amber)}.visits b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
 </style>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -459,7 +460,7 @@ section.block{padding:84px 0;scroll-margin-top:64px}
       <a class="btn" href="https://github.com/imtiaz99000" target="_blank" rel="noopener">GitHub</a>
       <a class="btn" href="https://youtube.com/@androidarmybdofficial" target="_blank" rel="noopener">YouTube</a>
     </div>
-    <div class="foot"><span>© 2026 Mohd Imtiaz Karim, Chandpur, Bangladesh</span><span>Built and hosted by me, like the RSSP tracker.</span></div>
+    <div class="foot"><span>© 2026 Mohd Imtiaz Karim, Chandpur, Bangladesh</span><span>Built and hosted by me, like the RSSP tracker.</span><span class="visits" id="visits" hidden aria-live="polite"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span><b id="visits-n"></b> visitors so far</span></span></div>
   </div>
 </footer>
 
@@ -472,6 +473,18 @@ var CONTACT={linkedin:'https://www.linkedin.com/in/mohdimtiazkarim/',phone:'+880
     if(k==='linkedin'){a.href=CONTACT.linkedin;a.target='_blank';a.rel='noopener'}
     if(k==='whatsapp'){a.href=wa;a.target='_blank';a.rel='noopener'}
     if(k==='phone')a.href=tel});
+  /* visitor counter: counts each browser once (Abacus, free counter API); hidden if the service is unreachable */
+  (function(){
+    var el=document.getElementById('visits'),n=document.getElementById('visits-n');if(!el||!window.fetch)return;
+    var api='https://abacus.jasoncameron.dev/',key='imtiazkarim.com/visitors',seen=false;
+    try{seen=localStorage.getItem('ik_visited')==='1'}catch(e){}
+    var ctl=window.AbortController?new AbortController():null;if(ctl)setTimeout(function(){ctl.abort()},8000);
+    fetch(api+(seen?'get/':'hit/')+key,ctl?{signal:ctl.signal}:{}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+      if(typeof d.value!=='number'||d.value<1)return;
+      if(!seen){try{localStorage.setItem('ik_visited','1')}catch(e){}}
+      n.textContent=d.value.toLocaleString('en-US');el.hidden=false;
+    }).catch(function(){});
+  })();
   var top=document.getElementById('top');addEventListener('scroll',function(){top.classList.toggle('scrolled',scrollY>8)},{passive:true});
 })();
 </script>
