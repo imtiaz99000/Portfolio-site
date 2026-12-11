@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Free LinkedIn post formatter: bold, italic, lists and a live feed preview on desktop and mobile. Bangla and English. Your text stays in your browser.">
+<link rel="canonical" href="https://www.imtiazkarim.com/tools/text-formatter/">
+<meta property="og:title" content="Text Formatter by Imtiaz">
+<meta property="og:description" content="Free LinkedIn post formatter: bold, italic, lists and a live feed preview on desktop and mobile. Bangla and English. Your text stays in your browser.">
+<meta property="og:url" content="https://www.imtiazkarim.com/tools/text-formatter/">
+<meta property="og:image" content="https://www.imtiazkarim.com/photo.jpg">
+<meta name="theme-color" content="#0A66C2">
+<title>Text Formatter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#F3F2EF;--card:#FFFFFF;--fg:#191919;--muted:#666666;--line:#E0DFDC;--soft:#F5F8FB;
+  --accent:#0A66C2;--accent-2:#004182;--accent-soft:#E8F1FB;--accent-ink:#FFFFFF;--ok:#057642;--ok-soft:#E6F4EC;--warn:#B24020;--warn-soft:#FCEDE8;--info-soft:#FFF6DB;
+  --chip:#EEF3F8;--shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.04);
+  --ui:-apple-system,system-ui,"Segoe UI",Roboto,"Helvetica Neue","Anek Bangla","Noto Sans Bengali","Noto Sans",sans-serif;color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#0F1114;--card:#1B1F23;--fg:#E9E9E9;--muted:#A6A6A6;--line:#30363C;--soft:#22272D;
+  --accent:#70B5F9;--accent-2:#A8D1FB;--accent-soft:#16283B;--accent-ink:#0B1A2A;--ok:#4FC387;--ok-soft:#12291D;--warn:#FF9A7A;--warn-soft:#3A1C14;--info-soft:#332A0F;
+  --chip:#252B31;--shadow:0 0 0 1px rgba(255,255,255,.06);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--ui)}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 64px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:16px 18px;border-radius:16px;
+  background:linear-gradient(120deg,var(--accent) 0%,#2F7FD3 55%,#5B9BE0 100%);color:#fff;box-shadow:0 6px 20px rgba(10,102,194,.18)}
+:root[data-theme=dark] header{background:linear-gradient(120deg,#0E3A66 0%,#15508A 60%,#1D5F9E 100%);box-shadow:none}
+header .t{flex:1;min-width:220px}
+header .sub{color:rgba(255,255,255,.88)}
+header button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+header button:hover{background:rgba(255,255,255,.26);border-color:#fff;color:#fff}
+.brand{width:48px;height:48px;border-radius:12px;background:#fff;color:#0A66C2;display:grid;place-items:center;font:800 20px var(--ui);flex:0 0 auto;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+h1{font:800 26px/1.2 var(--ui);letter-spacing:-.02em;margin:0}
+h1 .arrow{color:var(--muted);font-weight:600}
+.sub{color:var(--muted);margin:4px 0 0}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start}
+@media (max-width:960px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);border-top:3px solid transparent;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card h2{margin:0;font:700 17px var(--ui);display:flex;align-items:center;gap:8px}
+.sticky{position:sticky;top:12px}
+@media (max-width:960px){.sticky{position:static}}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.hint{font-size:12px;color:var(--muted)}
+.hide{display:none!important}
+button,select{font:600 14px/1 var(--ui);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+select{border-radius:10px;padding:8px 10px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.primary:hover{background:var(--accent-2);color:var(--accent-ink)}
+button.ghost{background:transparent}
+button.sm{padding:7px 11px;font-size:13px}
+button.danger{color:var(--warn)}
+button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+label.chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+label.chk input{width:17px;height:17px;accent-color:var(--accent)}
+kbd{font:600 11px ui-monospace,monospace;background:var(--chip);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
+.badge{font:700 11px var(--ui);padding:3px 8px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap}
+
+/* toolbar */
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.tb .sep{width:1px;height:24px;background:var(--line);margin:0 2px}
+.tb button{border-radius:8px;padding:7px 10px;min-width:34px;justify-content:center;background:var(--card)}
+.tb select{padding:7px 8px;font-size:13px}
+.tb .lbl{font-size:12px;color:var(--muted);margin-left:2px}
+.emo{display:flex;flex-wrap:wrap;gap:2px}
+.emo button{border:0;background:none;font-size:19px;padding:4px 5px;border-radius:8px;min-width:0}
+.emo button:hover{background:var(--chip)}
+#editor{min-height:340px;transition:border-color .15s,box-shadow .15s;resize:vertical;font:16px/1.55 var(--ui);padding:14px 16px;border-radius:12px}
+.counts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);align-items:center}
+.counts b{color:var(--fg)}
+.meter{flex:1 1 140px;height:6px;background:var(--line);border-radius:9px;overflow:hidden;min-width:120px}
+.meter i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.meter.over i{background:var(--warn)}
+
+/* preview */
+.pv-shell{display:flex;justify-content:center;background:var(--bg);border-radius:12px;padding:14px 8px}
+.post{width:100%;max-width:555px;background:var(--card);border-radius:10px;box-shadow:var(--shadow);font:14px/1.43 var(--ui);transition:max-width .2s}
+.post.mobile{max-width:360px}
+.post .hd{display:flex;gap:9px;padding:12px 16px 0;align-items:flex-start}
+.av{width:48px;height:48px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 17px var(--ui);flex:0 0 auto;cursor:pointer;background-size:cover;background-position:center;overflow:hidden}
+.post .who{min-width:0;flex:1}
+.post .nm{font-weight:600;font-size:14px;outline:none}
+.post .hl{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;outline:none}
+.post .tm{font-size:12px;color:var(--muted)}
+.post .fl{color:var(--accent);font-weight:600;font-size:14px;white-space:nowrap}
+.post .bd{padding:8px 16px 4px;position:relative}
+.post .tx{white-space:pre-wrap;word-wrap:break-word;color:var(--fg)}
+.post .tx.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.post .tx a,.post .tx .tag{color:var(--accent);font-weight:600;text-decoration:none}
+.post .more{border:0;background:var(--card);color:var(--muted);padding:0 0 0 4px;font:400 14px var(--ui);position:absolute;right:16px;bottom:4px}
+.post .more:hover{color:var(--accent);text-decoration:underline}
+.post .less{border:0;background:none;color:var(--muted);padding:0;font:400 13px var(--ui);margin:2px 0 0}
+.post .eng{display:flex;justify-content:space-between;padding:8px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);margin:0 0 0}
+.post .acts{display:flex;justify-content:space-around;padding:4px 8px}
+.post .acts span{font:600 13px var(--ui);color:var(--muted);padding:10px 6px;display:flex;gap:6px;align-items:center}
+.empty-pv{color:var(--muted);font-style:italic}
+
+/* checks */
+.checks{display:flex;flex-direction:column;gap:6px}
+.ck{display:flex;gap:8px;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--soft);align-items:flex-start}
+.ck.ok{background:var(--ok-soft)}
+.ck.warn{background:var(--warn-soft)}
+.ck.info{background:var(--info-soft)}
+.ck i{font-style:normal;flex:0 0 auto}
+
+/* gallery */
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.st{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--card)}
+.st .top{display:flex;align-items:center;gap:6px}
+.st .top b{font-size:13px;flex:1}
+.st .sx{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45;max-height:4.4em;overflow:hidden;color:var(--fg)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+
+details.card>summary{cursor:pointer;font:700 16px var(--ui);list-style:none;display:flex;align-items:center;gap:8px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:"▸";color:var(--accent);transition:.15s}
+details.card[open]>summary::before{transform:rotate(90deg)}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.tp{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;cursor:pointer;background:var(--card);text-align:left;font:inherit;color:inherit;white-space:normal}
+.tp:hover{border-color:var(--accent)}
+.tp{align-items:flex-start!important;justify-content:flex-start!important;text-align:left}
+.tp b{font-size:14px}
+.tp span{font-size:12px;color:var(--muted);white-space:pre-wrap;max-height:5.4em;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+dialog{border:0;border-radius:14px;padding:0;background:var(--card);color:var(--fg);width:min(640px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.dlg{padding:16px;display:flex;flex-direction:column;gap:10px}
+.dlg h3{margin:0;font:700 17px var(--ui);display:flex;align-items:center}
+/* Bangla glyphs look smaller at the same size */
+html[lang=bn] body{font-size:16px}
+html[lang=bn] button,html[lang=bn] select{font-size:15px}
+html[lang=bn] button.sm,html[lang=bn] .tb button,html[lang=bn] .tb select{font-size:14px}
+html[lang=bn] .small,html[lang=bn] .hint,html[lang=bn] .counts,html[lang=bn] .ck,html[lang=bn] .badge{font-size:14px}
+html[lang=bn] .dev .by,html[lang=bn] .dev .cr{font-size:13px}
+.dev{margin-top:8px;display:flex;justify-content:center}
+.dev .in{display:inline-flex;align-items:center;gap:14px;padding:12px 18px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);max-width:100%}
+.dev img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);flex:0 0 auto}
+.dev .tx{display:flex;flex-direction:column;gap:1px;min-width:0}
+.dev .by{font-size:12px;color:var(--muted);font-weight:600}
+.dev strong{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.dev .role{font-size:13px;color:var(--accent);font-weight:700}
+.dev .cr{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+#editor:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
+.card.main{border-top-color:var(--accent)}
+.step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:800 13px var(--ui);flex:0 0 auto}
+button.primary.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.emo{padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.mbar{display:none}
+#langBtn .sh{display:none}
+@media (max-width:380px){#helpBtn{display:none}}
+@media (max-width:700px){
+  .wrap{padding-bottom:96px}
+  .tb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tb::-webkit-scrollbar{display:none}
+  .tb > *{flex:0 0 auto}
+  button,select{min-height:40px}
+  .emo button{min-height:40px;min-width:40px}
+  header{padding:10px 12px;gap:8px;flex-wrap:nowrap}
+  header .t{min-width:0}
+  header .sub{display:none}
+  header .row{flex-wrap:nowrap;gap:5px}
+  header button{min-height:36px;padding:6px 8px;font-size:13px}
+  header #installBtn .lbl{display:none}
+  .brand{width:38px;height:38px;font-size:16px;border-radius:10px}
+  h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header .t{flex:1 1 auto;overflow:hidden}
+  header .row{flex:0 0 auto}
+  #themeBtn .lbl,#langBtn .lbl{display:none}
+  #langBtn .sh{display:inline}
+  header button{min-width:36px;justify-content:center}
+  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+  .mbar .cnt{font-size:13px;color:var(--muted);white-space:nowrap}
+  .mbar .cnt b{color:var(--fg)}
+  .mbar button{flex:1;justify-content:center}
+  .toast{bottom:84px}
+}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--fg);color:var(--bg);padding:11px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;max-width:92vw;text-align:center;z-index:99}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+<script>try{var t=localStorage.getItem("lf:theme")||"auto";document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t}catch(e){}</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand" aria-hidden="true">𝗔a</div>
+    <div class="t">
+      <h1 data-noi18n>Text Formatter</h1>
+      <p class="sub">Write or paste your post, style any part of it, check how it looks in the feed, then copy and paste it into LinkedIn.</p>
+    </div>
+    <div class="row">
+      <button class="sm hide" id="installBtn" title="Install app" aria-label="Install app">⬇<span class="lbl"> Install app</span></button>
+      <button class="sm" id="langBtn" title="Language / ভাষা">English</button>
+      <button class="sm" id="themeBtn">Theme: Auto</button>
+      <button class="sm" id="helpBtn" aria-label="Keyboard shortcuts and tips">?</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- editor -->
+    <section class="card main" aria-labelledby="eh">
+      <h2 id="eh"><span class="step">1</span> Write <span class="spacer"></span><span class="badge" id="saved">Saved</span></h2>
+      <div class="tb" role="toolbar" aria-label="Formatting">
+        <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+        <button data-cmd="italic" title="Italic (Ctrl+I)"><i style="font-family:Georgia,serif">I</i></button>
+        <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+        <button data-cmd="strike" title="Strikethrough (Ctrl+Shift+X)"><s>S</s></button>
+        <span class="sep"></span>
+        <select id="fontSel" title="Font style for the selected text" aria-label="Font style">
+          <option value="">Font…</option>
+          <option value="plain">Normal</option>
+          <option value="sansbold">𝗕𝗼𝗹𝗱</option>
+          <option value="bold">𝐁𝐨𝐥𝐝 𝐬𝐞𝐫𝐢𝐟</option>
+          <option value="sansitalic">𝘐𝘵𝘢𝘭𝘪𝘤</option>
+          <option value="italic">𝐼𝑡𝑎𝑙𝑖𝑐 𝑠𝑒𝑟𝑖𝑓</option>
+          <option value="sansbolditalic">𝘽𝙤𝙡𝙙 𝙞𝙩𝙖𝙡𝙞𝙘</option>
+          <option value="sans">𝖲𝖺𝗇𝗌</option>
+          <option value="mono">𝙼𝚘𝚗𝚘</option>
+          <option value="boldscript">𝓢𝓬𝓻𝓲𝓹𝓽</option>
+          <option value="double">𝔻𝕠𝕦𝕓𝕝𝕖</option>
+          <option value="boldfraktur">𝕲𝖔𝖙𝖍𝖎𝖈</option>
+          <option value="smallcaps">Sᴍᴀʟʟ ᴄᴀᴘs</option>
+          <option value="fullwidth">Ｗｉｄｅ</option>
+          <option value="circled">Ⓒⓘⓡⓒⓛⓔⓓ</option>
+        </select>
+        <select id="caseSel" aria-label="Change case" title="Change case">
+          <option value="">Aa…</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option><option value="sentence">Sentence case</option>
+        </select>
+        <span class="sep"></span>
+        <button data-cmd="bullets" title="Bullet list (Ctrl+Shift+8)">• List</button>
+        <select id="bulletSel" aria-label="Bullet symbol" title="Bullet symbol">
+          <option>•</option><option>▪️</option><option>➜</option><option>👉</option><option>🔹</option><option>✔️</option><option>–</option><option>◆</option>
+        </select>
+        <button data-cmd="numbers" title="Numbered list (Ctrl+Shift+7)">1. List</button>
+        <select id="numSel" aria-label="Number style" title="Number style"><option value="dot">1.</option><option value="paren">1)</option><option value="keycap">1️⃣</option><option value="bold">𝟭.</option></select>
+        <button data-cmd="check" title="Checklist">✅ List</button>
+        <span class="sep"></span>
+        <button data-cmd="emoji" id="emoBtn" title="Emojis and symbols" aria-expanded="false">😊</button>
+        <button data-cmd="divider" title="Add a divider line">━━</button>
+        <button data-cmd="clear" title="Remove styling from the selection (or everything)">Clear style</button>
+        <button data-cmd="undo" title="Undo (Ctrl+Z)">↶</button>
+        <button data-cmd="redo" title="Redo (Ctrl+Y)">↷</button>
+      </div>
+      <div class="emo hide" id="emo" aria-label="Emojis and symbols"></div>
+      <textarea id="editor" spellcheck="true" placeholder="Type here"></textarea>
+      <div class="counts" aria-live="polite">
+        <span><b id="cChars">0</b> / <span id="cLimit">3,000</span></span>
+        <span class="meter" id="meter"><i id="meterBar" style="width:0"></i></span>
+        <select id="limitSel" aria-label="Where will you paste it" style="padding:5px 8px;font-size:12px">
+          <option value="3000">Post (3,000)</option><option value="1250">Comment (1,250)</option><option value="2600">About section (2,600)</option><option value="220">Headline (220)</option>
+        </select>
+      </div>
+      <div class="counts"><span><b id="cWords">0</b> words</span><span><b id="cRead">0 s</b> read</span><span><b id="cLines">0</b> lines</span><span><b id="cTags">0</b> hashtags</span><span><b id="cFancy">0%</b> styled</span></div>
+      <div class="row">
+        <button class="primary" id="copyBtn" title="Ctrl+Enter">Copy post</button>
+        <button id="copyOpenBtn">Copy &amp; open LinkedIn</button>
+        <button class="ghost sm" id="mdBtn" title="Turns **bold**, *italic*, `code`, # headings and - bullets into LinkedIn styles">Convert ** markdown</button>
+        <span class="spacer"></span>
+        <button class="ghost sm" id="saveDraftBtn">Save draft</button>
+        <button class="ghost sm danger" id="clearAllBtn">Clear</button>
+      </div>
+      <div class="row small">
+        <label class="chk" title="LinkedIn can squeeze several empty lines into one. This keeps them by adding an invisible character."><input type="checkbox" id="keepSpace"> Keep extra empty lines when copying</label>
+        <label class="chk" title="Changes which font the B and I buttons use"><input type="checkbox" id="serifPref"> B and I use the serif style</label>
+      </div>
+    </section>
+
+    <!-- preview -->
+    <section class="card sticky" aria-labelledby="ph">
+      <h2 id="ph"><span class="step">2</span> Feed preview <span class="spacer"></span>
+        <span class="tabs"><button class="sm on" id="pvDesk">Desktop</button><button class="sm" id="pvMob">Phone</button></span></h2>
+      <div class="pv-shell">
+        <article class="post" id="post">
+          <div class="hd">
+            <div class="av" id="avatar" title="Tap to add your photo (stays in this browser)" role="button" tabindex="0" aria-label="Add your photo">YN</div>
+            <div class="who">
+              <div class="nm" id="pvName" contenteditable="true" spellcheck="false" title="Tap to edit">Your Name</div>
+              <div class="hl" id="pvHead" contenteditable="true" spellcheck="false" title="Tap to edit">Your headline</div>
+              <div class="tm">Now · 🌐</div>
+            </div>
+            <span class="fl">+ Follow</span>
+          </div>
+          <div class="bd"><div class="tx clamp" id="pvText"></div><button class="more hide" id="pvMore">…see more</button><button class="less hide" id="pvLess">show less</button></div>
+          <div class="eng"><span>👍❤️👏 128</span><span>24 comments · 9 reposts</span></div>
+          <div class="acts"><span>👍 Like</span><span>💬 Comment</span><span>🔁 Repost</span><span>➤ Send</span></div>
+        </article>
+      </div>
+      <input type="file" id="avatarFile" accept="image/*" class="hide">
+      <div class="hint" id="foldInfo"></div>
+      <h2 style="font-size:15px">Quick checks</h2>
+      <div class="checks" id="checks"></div>
+    </section>
+  </div>
+
+  <!-- style gallery -->
+  <section class="card" aria-labelledby="gh">
+    <h2 id="gh">All styles <span class="badge" id="galSrc">whole post</span><span class="spacer"></span><button class="sm ghost" id="galToggle">Show all 22</button></h2>
+    <p class="hint" style="margin:0">Shows your selected text (or the whole post) in every style. <b>Use</b> puts that style into the editor, <b>Copy</b> copies just that version.</p>
+    <div class="gal" id="gal"></div>
+  </section>
+
+  <details class="card" id="tplPanel">
+    <summary>Post templates</summary>
+    <p class="hint" style="margin:0">Ready structures for common posts. Pick one, then replace the parts in [brackets].</p>
+    <div class="tpls" id="tpls"></div>
+  </details>
+
+  <details class="card" id="draftPanel">
+    <summary>Saved drafts <span class="badge" id="draftCount">0</span></summary>
+    <p class="hint" style="margin:0">Drafts are kept in this browser only. Your current text is also saved automatically.</p>
+    <div id="drafts"></div>
+  </details>
+
+  <div class="mbar" role="toolbar" aria-label="Quick actions">
+    <span class="cnt"><b id="mChars">0</b>/<span id="mLimit">3,000</span></span>
+    <button id="mPrev">Preview</button>
+    <button class="primary" id="mCopy">Copy post</button>
+  </div>
+
+  <footer class="dev" aria-label="Developer">
+    <div>
+      <div class="in">
+        <img src="data:image/jpeg;base64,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" alt="Mohd Imtiaz Karim">
+        <div class="tx"><span class="by">Developed by</span><strong data-noi18n><a href="/" style="color:inherit;text-decoration:none">Mohd Imtiaz Karim</a></strong><span class="role" data-noi18n>Direct Channel Manager, Robi Axiata PLC</span></div>
+      </div>
+      <div class="cr">Your text stays in this browser. Nothing is uploaded.</div>
+    </div>
+  </footer>
+</div>
+
+<dialog id="help" aria-labelledby="hh">
+  <div class="dlg">
+    <h3 id="hh">Shortcuts and good to know <span class="spacer"></span><button class="sm" id="helpClose">Close</button></h3>
+    <table><tbody>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>Bold, italic, underline on the selected text (press again to undo it)</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd></td><td>Strikethrough</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>8</kbd> / <kbd>7</kbd></td><td>Bullet list / numbered list on the selected lines</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Copy the post</td></tr>
+      <tr><td>No text selected</td><td>B, I, U and S style the word under the cursor</td></tr>
+    </tbody></table>
+    <p class="small" style="margin:0"><b>How it works:</b> LinkedIn has no bold button, so this tool swaps letters for look-alike Unicode letters (𝗹𝗶𝗸𝗲 𝘁𝗵𝗶𝘀). They stay styled wherever you paste them.</p>
+    <p class="small" style="margin:0"><b>Use it lightly:</b> styled letters are not found by LinkedIn search and screen readers may read them oddly. Style headings and key words, not whole posts.</p>
+    <p class="small" style="margin:0"><b>Bangla:</b> Unicode has bold and italic versions only for English letters and numbers, so Bangla text stays as it is.</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ================= language (Bangla by default) ================= */
+const BN = {"bold, italic and lists that stay on LinkedIn": "LinkedIn-এ বোল্ড, ইটালিক আর লিস্ট, পেস্ট করলেও ঠিক থাকে", "Write or paste your post, style any part of it, check how it looks in the feed, then copy and paste it into LinkedIn.": "পোস্ট লিখুন বা পেস্ট করুন, যেকোনো অংশ স্টাইল করুন, ফিডে কেমন দেখাবে দেখে নিন, তারপর কপি করে LinkedIn-এ পেস্ট করুন।", "Post Formatter for LinkedIn": "LinkedIn পোস্ট ফরম্যাটার", "Install app": "অ্যাপ ইনস্টল", "Keyboard shortcuts and tips": "শর্টকাট ও টিপস", "Write": "লিখুন", "Saved": "সেভ হয়েছে", "Saving…": "সেভ হচ্ছে…", "Formatting": "ফরম্যাটিং", "Bold (Ctrl+B)": "বোল্ড (Ctrl+B)", "Italic (Ctrl+I)": "ইটালিক (Ctrl+I)", "Underline (Ctrl+U)": "আন্ডারলাইন (Ctrl+U)", "Strikethrough (Ctrl+Shift+X)": "কেটে দেওয়া (Ctrl+Shift+X)", "Font style for the selected text": "সিলেক্ট করা লেখার ফন্ট", "Font style": "ফন্ট", "Font…": "ফন্ট…", "Normal": "সাধারণ", "Change case": "বড়-ছোট হাতের অক্ষর", "UPPERCASE": "UPPERCASE (সব বড়)", "lowercase": "lowercase (সব ছোট)", "Title Case": "Title Case (শব্দের শুরু বড়)", "Sentence case": "Sentence case (বাক্যের শুরু বড়)", "Bullet list (Ctrl+Shift+8)": "বুলেট লিস্ট (Ctrl+Shift+8)", "• List": "• লিস্ট", "Bullet symbol": "বুলেটের চিহ্ন", "Numbered list (Ctrl+Shift+7)": "নম্বর লিস্ট (Ctrl+Shift+7)", "1. List": "১. লিস্ট", "Number style": "নম্বরের ধরন", "Checklist": "চেকলিস্ট", "✅ List": "✅ লিস্ট", "Add a divider line": "বিভাজক লাইন যোগ করুন", "Remove styling from the selection (or everything)": "সিলেক্ট করা অংশের (বা পুরো লেখার) স্টাইল তুলে দিন", "Clear style": "স্টাইল মুছুন", "Undo (Ctrl+Z)": "আগের অবস্থায় (Ctrl+Z)", "Redo (Ctrl+Y)": "আবার করুন (Ctrl+Y)", "Emojis and symbols": "ইমোজি ও চিহ্ন", "Type here": "এখানে টাইপ করুন", "Where will you paste it": "কোথায় পেস্ট করবেন", "Post (3,000)": "পোস্ট (৩,০০০)", "Comment (1,250)": "কমেন্ট (১,২৫০)", "About section (2,600)": "About অংশ (২,৬০০)", "Headline (220)": "হেডলাইন (২২০)", "words": "শব্দ", "read": "পড়তে", "lines": "লাইন", "hashtags": "হ্যাশট্যাগ", "styled": "স্টাইল করা", "Copy post": "পোস্ট কপি করুন", "Copy & open LinkedIn": "কপি করে LinkedIn খুলুন", "Turns **bold**, *italic*, `code`, # headings and - bullets into LinkedIn styles": "**bold**, *italic*, `code`, # heading আর - bullet কে LinkedIn স্টাইলে বদলে দেয়", "Convert ** markdown": "** Markdown বদলান", "Save draft": "ড্রাফট সেভ", "Clear": "মুছুন", "LinkedIn can squeeze several empty lines into one. This keeps them by adding an invisible character.": "LinkedIn একাধিক ফাঁকা লাইনকে একটায় নামিয়ে আনতে পারে। এটা একটা অদৃশ্য অক্ষর বসিয়ে লাইনগুলো রেখে দেয়।", "Keep extra empty lines when copying": "কপির সময় বাড়তি ফাঁকা লাইন রাখুন", "Changes which font the B and I buttons use": "B আর I বাটন কোন ফন্ট ব্যবহার করবে", "B and I use the serif style": "B আর I-এ সেরিফ ফন্ট", "Feed preview": "ফিড প্রিভিউ", "Desktop": "ডেস্কটপ", "Phone": "ফোন", "Tap to add your photo (stays in this browser)": "ছবি দিতে চাপুন (শুধু এই ব্রাউজারে থাকে)", "Add your photo": "ছবি দিন", "Tap to edit": "বদলাতে চাপুন", "Quick checks": "দ্রুত যাচাই", "All styles": "সব স্টাইল", "whole post": "পুরো পোস্ট", "selected text": "সিলেক্ট করা লেখা", "Shows your selected text (or the whole post) in every style.": "সিলেক্ট করা লেখা (বা পুরো পোস্ট) সব স্টাইলে দেখায়।", "Use": "ব্যবহার", "puts that style into the editor,": "চাপলে স্টাইলটা এডিটরে বসে যায়,", "Copy": "কপি", "copies just that version.": "চাপলে শুধু ওই সংস্করণ কপি হয়।", "Post templates": "পোস্ট টেমপ্লেট", "Ready structures for common posts. Pick one, then replace the parts in [brackets].": "সাধারণ পোস্টের তৈরি কাঠামো। একটা বেছে নিন, তারপর [বন্ধনীর] অংশগুলো নিজের কথায় বদলান।", "Saved drafts": "সেভ করা ড্রাফট", "Drafts are kept in this browser only. Your current text is also saved automatically.": "ড্রাফট শুধু এই ব্রাউজারে থাকে। আপনার এখনকার লেখাও নিজে থেকে সেভ হয়।", "Shortcuts and good to know": "শর্টকাট ও জেনে রাখুন", "Close": "বন্ধ", "Bold, italic, underline on the selected text (press again to undo it)": "সিলেক্ট করা লেখায় বোল্ড, ইটালিক, আন্ডারলাইন (আবার চাপলে উঠে যায়)", "Strikethrough": "কেটে দেওয়া", "Bullet list / numbered list on the selected lines": "সিলেক্ট করা লাইনে বুলেট / নম্বর লিস্ট", "Copy the post": "পোস্ট কপি", "No text selected": "কিছু সিলেক্ট না থাকলে", "B, I, U and S style the word under the cursor": "B, I, U আর S কার্সরের নিচের শব্দটা স্টাইল করে", "How it works:": "কীভাবে কাজ করে:", "LinkedIn has no bold button, so this tool swaps letters for look-alike Unicode letters (𝗹𝗶𝗸𝗲 𝘁𝗵𝗶𝘀). They stay styled wherever you paste them.": "LinkedIn-এ বোল্ড বাটন নেই, তাই এই টুল অক্ষরগুলোকে দেখতে একই রকম Unicode অক্ষরে (𝗹𝗶𝗸𝗲 𝘁𝗵𝗶𝘀) বদলে দেয়। যেখানেই পেস্ট করুন, স্টাইল ঠিক থাকে।", "Use it lightly:": "কম ব্যবহার করুন:", "styled letters are not found by LinkedIn search and screen readers may read them oddly. Style headings and key words, not whole posts.": "স্টাইল করা অক্ষর LinkedIn সার্চে আসে না, আর স্ক্রিন রিডার এগুলো ঠিকমতো পড়তে পারে না। পুরো পোস্ট নয়, শুধু হেডিং আর মূল শব্দ স্টাইল করুন।", "Bangla:": "বাংলা:", "Unicode has bold and italic versions only for English letters and numbers, so Bangla text stays as it is.": "Unicode-এ বোল্ড আর ইটালিক শুধু ইংরেজি অক্ষর আর সংখ্যার জন্য আছে, তাই বাংলা লেখা যেমন আছে তেমনই থাকে।", "Developed by": "তৈরি করেছেন", "Copied": "কপি হয়েছে", "Team win": "টিমের সাফল্য", "Field update": "মাঠের আপডেট", "Quick lesson": "ছোট শিক্ষা", "Course or certificate": "কোর্স বা সার্টিফিকেট",
+"Try a stronger first line: a number, a question or a bold result (like “GA up 20% in 30 days”).": "প্রথম লাইন আরও জোরালো করুন: একটা সংখ্যা, প্রশ্ন বা বড় ফলাফল দিয়ে শুরু করুন (যেমন “৩০ দিনে GA ২০% বেড়েছে”)।",
+"Good hook: the first line is short and stands out.": "ভালো শুরু: প্রথম লাইনটা ছোট আর নজর কাড়ে।",
+"{n} hashtags. One or two focused ones look cleaner.": "{n}টা হ্যাশট্যাগ। ১-২টা নির্দিষ্ট হ্যাশট্যাগ বেশি গোছানো দেখায়।",
+"No hashtags yet. One or two relevant ones (like #Leadership) help people find the post.": "এখনো কোনো হ্যাশট্যাগ নেই। ১-২টা প্রাসঙ্গিক হ্যাশট্যাগ (যেমন #Leadership) দিলে মানুষ পোস্টটা সহজে খুঁজে পায়।", "Preview": "প্রিভিউ", "Quick actions": "দ্রুত কাজ", "Your text stays in this browser. Nothing is uploaded.": "আপনার লেখা শুধু এই ব্রাউজারে থাকে, কোথাও আপলোড হয় না।", "Theme: {t}": "থিম: {t}", "Auto": "অটো", "Light": "লাইট", "Dark": "ডার্ক", "Select some text first": "আগে কিছু লেখা সিলেক্ট করুন", "No styling to remove": "মোছার মতো কোনো স্টাইল নেই", "Styling removed from the selection": "সিলেক্ট করা অংশের স্টাইল মুছে গেছে", "Styling removed from the whole post": "পুরো পোস্টের স্টাইল মুছে গেছে", "No markdown found": "কোনো markdown পাওয়া যায়নি", "Markdown turned into LinkedIn styles": "Markdown এখন LinkedIn স্টাইলে বদলে গেছে", "Looks like markdown. Press 'Convert ** markdown' to turn ** into bold": "এটা markdown মনে হচ্ছে। ** কে বোল্ড করতে '** Markdown বদলান' চাপুন", "Nothing to copy yet": "কপি করার মতো কিছু নেই", "Copied. Paste it into LinkedIn with Ctrl + V": "কপি হয়েছে। LinkedIn-এ Ctrl + V দিয়ে পেস্ট করুন", "Couldn't copy. Select the text and copy it": "কপি হয়নি। লেখা সিলেক্ট করে নিজে কপি করুন", "Copied. If the post box opens empty, press Ctrl + V": "কপি হয়েছে। পোস্ট বক্স খালি খুললে Ctrl + V চাপুন", "Tap again to clear": "মুছতে আবার চাপুন", "Cleared. Ctrl + Z brings it back": "মুছে গেছে। Ctrl + Z চাপলে ফিরে আসবে", "Write something first": "আগে কিছু লিখুন", "Copied this style": "এই স্টাইল কপি হয়েছে", "Couldn't copy": "কপি হয়নি", "Style applied": "স্টাইল বসানো হয়েছে", "Tap again: this replaces your text": "আবার চাপুন: আপনার লেখা বদলে যাবে", "Template added. Replace the [brackets]": "টেমপ্লেট বসেছে। [বন্ধনীর] অংশগুলো বদলান", "Nothing to save yet": "সেভ করার মতো কিছু নেই", "Draft saved": "ড্রাফট সেভ হয়েছে", "Draft opened": "ড্রাফট খোলা হয়েছে", "Sure?": "নিশ্চিত?", "Delete": "মুছুন", "Open": "খুলুন", "{n} characters": "{n} অক্ষর", "No drafts yet. Press “Save draft” to keep a post for later.": "এখনো কোনো ড্রাফট নেই। পরে ব্যবহারের জন্য “ড্রাফট সেভ” চাপুন।", "Your post will show here as people see it in the feed.": "ফিডে মানুষ যেভাবে দেখবে, আপনার পোস্ট এখানে সেভাবে দেখাবে।", "People see the first 3 lines before “…see more” on {d}. Make them count.": "{d} “…see more”-এর আগে মানুষ প্রথম ৩ লাইন দেখে। এগুলো জোরালো করুন।", "a phone": "ফোনে", "desktop": "ডেস্কটপে", "The whole post fits before “…see more”.": "পুরো পোস্টটাই “…see more”-এর আগে দেখা যায়।", "{n} min": "{n} মিনিট", "{n} s": "{n} সেকেন্ড", "Start writing to see tips for your post.": "লেখা শুরু করলে এখানে পোস্টের জন্য পরামর্শ আসবে।", "Too long by {n} characters for this spot. LinkedIn won't take more than {m}.": "এখানে {n} অক্ষর বেশি হয়ে গেছে। LinkedIn {m}-এর বেশি নেবে না।", "{n} characters left.": "আরও {n} অক্ষর লেখা যাবে।", "Your first line is long. A short first line (under about 100 characters) reads better before “…see more”.": "প্রথম লাইনটা লম্বা। “…see more”-এর আগে ছোট প্রথম লাইন (মোটামুটি ১০০ অক্ষরের কম) বেশি কাজে দেয়।", "First line is short enough to grab attention.": "প্রথম লাইনটা মনোযোগ কাড়ার মতো ছোট আছে।", "{n} long paragraphs. Break them into shorter lines; most people read LinkedIn on a phone.": "{n}টা প্যারাগ্রাফ লম্বা। ছোট ছোট লাইনে ভাঙুন; বেশিরভাগ মানুষ ফোনে LinkedIn পড়ে।", "1 paragraph is long. Break it into shorter lines; most people read LinkedIn on a phone.": "১টা প্যারাগ্রাফ লম্বা। ছোট ছোট লাইনে ভাঙুন; বেশিরভাগ মানুষ ফোনে LinkedIn পড়ে।", "{n}% of the letters are styled. That's hard to read and LinkedIn search and screen readers skip styled letters. Keep it to headings and key words.": "{n}% অক্ষর স্টাইল করা। এতে পড়তে কষ্ট হয়, আর LinkedIn সার্চ ও স্ক্রিন রিডার স্টাইল করা অক্ষর বাদ দেয়। শুধু হেডিং আর মূল শব্দে রাখুন।", "Styling is used lightly. Good.": "স্টাইল পরিমিত আছে। ভালো।", "{n} hashtags. Three to five focused ones usually look cleaner.": "{n}টা হ্যাশট্যাগ। সাধারণত ৩ থেকে ৫টা নির্দিষ্ট হ্যাশট্যাগ বেশি গোছানো দেখায়।", "No hashtags yet. Adding a few relevant ones (like #Leadership) helps people find the post.": "এখনো কোনো হ্যাশট্যাগ নেই। প্রাসঙ্গিক কয়েকটা (যেমন #Leadership) দিলে মানুষ পোস্টটা সহজে খুঁজে পায়।", "Bangla letters can't be made bold or italic with Unicode; only English letters and numbers change.": "Unicode দিয়ে বাংলা অক্ষর বোল্ড বা ইটালিক করা যায় না; শুধু ইংরেজি অক্ষর আর সংখ্যা বদলায়।", "You have several empty lines in a row. LinkedIn may squeeze them. Tick “Keep extra empty lines” if you want them kept.": "পরপর কয়েকটা ফাঁকা লাইন আছে। LinkedIn এগুলো কমিয়ে দিতে পারে। রাখতে চাইলে “বাড়তি ফাঁকা লাইন রাখুন” টিক দিন।", "Show fewer": "কম দেখান", "Show all {n}": "সব {n}টা দেখান", "Bold": "বোল্ড", "Bold serif": "বোল্ড সেরিফ", "Italic": "ইটালিক", "Italic serif": "ইটালিক সেরিফ", "Bold italic": "বোল্ড ইটালিক", "Bold italic serif": "বোল্ড ইটালিক সেরিফ", "Sans": "স্যান্স", "Monospace": "মনোস্পেস", "Bold script": "বোল্ড স্ক্রিপ্ট", "Script": "স্ক্রিপ্ট", "Double-struck": "ডাবল লাইন", "Bold gothic": "বোল্ড গথিক", "Gothic": "গথিক", "Small caps": "ছোট বড় হাতের", "Wide": "চওড়া", "Circled": "বৃত্তের ভেতরে", "Underline": "আন্ডারলাইন", "Bold underline": "বোল্ড আন্ডারলাইন", "Bold strikethrough": "বোল্ড কেটে দেওয়া", "BOLD CAPS": "বোল্ড বড় হাতের", "Achievement or milestone": "অর্জন বা মাইলফলক", "Lesson learned": "শেখা পাঠ", "Tips list": "টিপসের তালিকা", "New role or announcement": "নতুন দায়িত্ব বা ঘোষণা", "Team shout-out": "টিমকে ধন্যবাদ", "Question to the network": "নেটওয়ার্কের কাছে প্রশ্ন"};
+let LANG = (() => { try { return localStorage.getItem("lf:lang") || "bn"; } catch (e) { return "bn"; } })();
+function T(s, v){ let o = (LANG === "bn" && BN[s]) || s; if (v) for (const k in v) o = o.split("{" + k + "}").join(v[k]); return o; }
+// static page text: remember the English once, then swap
+const I18N_NODES = [], I18N_ATTRS = [];
+(function capture(){
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { const k = n.nodeValue.trim(); if (k && BN[k] && !n.parentElement.closest("[data-noi18n],script,#editor")) I18N_NODES.push([n, n.nodeValue]); }
+  document.querySelectorAll("[title],[placeholder],[aria-label]").forEach((el) => ["title","placeholder","aria-label"].forEach((a) => { const v = el.getAttribute(a); if (v && BN[v]) I18N_ATTRS.push([el, a, v]); }));
+})();
+function applyLangStatic(){
+  document.documentElement.lang = LANG; document.title = "Text Formatter";
+  for (const [n, en] of I18N_NODES) { const k = en.trim(); n.nodeValue = en.replace(k, T(k)); }
+  for (const [el, a, en] of I18N_ATTRS) el.setAttribute(a, T(en));
+  const lb = document.getElementById("langBtn"); if (lb) lb.innerHTML = LANG === "bn" ? '<span class="lbl">English</span><span class="sh">EN</span>' : '<span class="lbl">বাংলা</span><span class="sh">বাং</span>';
+}
+const LOC = () => (LANG === "bn" ? "bn-BD" : "en-US");
+/* ================= Unicode style tables ================= */
+const MAPS = {}, REV = new Map();
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+function defStyle(key, name, spec){
+  const f = new Map();
+  range(26).forEach((i) => {
+    const U = String.fromCharCode(65 + i), L = String.fromCharCode(97 + i), ex = spec.ex || {};
+    if (spec.up != null) f.set(U, ex[U] || String.fromCodePoint(spec.up + i));
+    if (spec.lo != null) f.set(L, ex[L] || String.fromCodePoint(spec.lo + i));
+  });
+  if (spec.dg != null) range(10).forEach((d) => f.set(String(d), typeof spec.dg === "string" ? [...spec.dg][d] : String.fromCodePoint(spec.dg + d)));
+  if (spec.map) Object.entries(spec.map).forEach(([a, b]) => f.set(a, b));
+  MAPS[key] = { key, name, f };
+  for (const [p, s] of f) if (s !== p && !REV.has(s)) REV.set(s, [p, key]);
+}
+defStyle("sansbold", "Bold", { up: 0x1D5D4, lo: 0x1D5EE, dg: 0x1D7EC });
+defStyle("bold", "Bold serif", { up: 0x1D400, lo: 0x1D41A, dg: 0x1D7CE });
+defStyle("sansitalic", "Italic", { up: 0x1D608, lo: 0x1D622 });
+defStyle("italic", "Italic serif", { up: 0x1D434, lo: 0x1D44E, ex: { h: "ℎ" } });
+defStyle("sansbolditalic", "Bold italic", { up: 0x1D63C, lo: 0x1D656 });
+defStyle("bolditalic", "Bold italic serif", { up: 0x1D468, lo: 0x1D482 });
+defStyle("sans", "Sans", { up: 0x1D5A0, lo: 0x1D5BA, dg: 0x1D7E2 });
+defStyle("mono", "Monospace", { up: 0x1D670, lo: 0x1D68A, dg: 0x1D7F6 });
+defStyle("script", "Script", { up: 0x1D49C, lo: 0x1D4B6, ex: { B:"ℬ", E:"ℰ", F:"ℱ", H:"ℋ", I:"ℐ", L:"ℒ", M:"ℳ", R:"ℛ", e:"ℯ", g:"ℊ", o:"ℴ" } });
+defStyle("boldscript", "Bold script", { up: 0x1D4D0, lo: 0x1D4EA });
+defStyle("fraktur", "Gothic", { up: 0x1D504, lo: 0x1D51E, ex: { C:"ℭ", H:"ℌ", I:"ℑ", R:"ℜ", Z:"ℨ" } });
+defStyle("boldfraktur", "Bold gothic", { up: 0x1D56C, lo: 0x1D586 });
+defStyle("double", "Double-struck", { up: 0x1D538, lo: 0x1D552, dg: 0x1D7D8, ex: { C:"ℂ", H:"ℍ", N:"ℕ", P:"ℙ", Q:"ℚ", R:"ℝ", Z:"ℤ" } });
+defStyle("fullwidth", "Wide", { up: 0xFF21, lo: 0xFF41, dg: 0xFF10 });
+defStyle("smallcaps", "Small caps", { map: Object.fromEntries([..."abcdefghijklmnopqrstuvwxyz"].map((c, i) => [c, [..."ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ"][i]])) });
+defStyle("circled", "Circled", { up: 0x24B6, lo: 0x24D0, dg: "⓪①②③④⑤⑥⑦⑧⑨" });
+const UL = "̲", ST = "̶";
+// bold/italic families, so B and I can be switched on and off independently
+const FAM = {
+  sans:  { n: null, b: "sansbold", i: "sansitalic", bi: "sansbolditalic" },
+  serif: { n: null, b: "bold", i: "italic", bi: "bolditalic" },
+  script:{ n: "script", b: "boldscript", i: "script", bi: "boldscript" },
+  goth:  { n: "fraktur", b: "boldfraktur", i: "fraktur", bi: "boldfraktur" }
+};
+const FLAGS = {}; Object.entries(FAM).forEach(([fam, v]) => Object.entries(v).forEach(([code, key]) => { if (key && !FLAGS[key]) FLAGS[key] = { fam, b: code.includes("b"), i: code.includes("i") }; }));
+
+const cps = (s) => Array.from(s);
+function toPlain(s){ let o = ""; for (const c of s) { if (c === UL || c === ST) continue; const r = REV.get(c); o += r ? r[0] : c; } return o; }
+function apply(s, key){ if (!key || key === "plain") return s; const f = MAPS[key].f; let o = ""; for (const c of s) o += f.get(c) || c; return o; }
+function mark(s, m){ let o = ""; for (const c of s) { o += c; if (!/\s/.test(c) && c !== UL && c !== ST) o += m; } return o; }
+function info(s){ // style of the first letter, and whether underline/strike is on
+  let key = null;
+  for (const c of s) { const r = REV.get(c); if (r) { key = r[1]; break; } if (/[A-Za-z0-9]/.test(c)) { key = "plain"; break; } }
+  return { key: key || "plain", ul: s.includes(UL), st: s.includes(ST) };
+}
+function restyle(plain, key, ul, st){ let o = apply(plain, key); if (ul) o = mark(o, UL); if (st) o = mark(o, ST); return o; }
+
+/* ================= helpers ================= */
+const $ = (id) => document.getElementById(id);
+const ed = $("editor");
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+let tT; function toast(m){ const t = $("toast"); t.textContent = T(m); t.classList.add("show"); clearTimeout(tT); tT = setTimeout(() => t.classList.remove("show"), 2600); }
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const DEF_PHOTO = "data:image/jpeg;base64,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";
+const P = Object.assign({ serif: false, keep: false, limit: 3000, name: "Mohd Imtiaz Karim", head: "Direct Channel Manager at Robi Axiata PLC", photo: DEF_PHOTO, mobile: matchMedia("(max-width: 600px)").matches }, load("lf:prefs", {}));
+if (P.name === "Your Name") P.name = "Mohd Imtiaz Karim";
+if (P.head === "Your headline") P.head = "Direct Channel Manager at Robi Axiata PLC";
+if (!P.photo) P.photo = DEF_PHOTO;
+const saveP = () => save("lf:prefs", P);
+
+// replace part of the editor and keep the browser's own undo history
+function replaceRange(start, end, text, select = true){
+  ed.focus(); ed.setSelectionRange(start, end);
+  let ok = false; try { ok = document.execCommand("insertText", false, text); } catch (e) {}
+  if (!ok || ed.value.slice(start, start + text.length) !== text) { ed.setRangeText(text, start, end, "end"); }
+  if (select) ed.setSelectionRange(start, start + text.length); else ed.setSelectionRange(start + text.length, start + text.length);
+  changed();
+}
+// selection; with nothing selected, the word under the cursor
+function getSel(expandWord = true){
+  let s = ed.selectionStart, e = ed.selectionEnd;
+  if (s === e && expandWord) {
+    const v = ed.value; while (s > 0 && !/\s/.test(v[s - 1])) s--; while (e < v.length && !/\s/.test(v[e])) e++;
+  }
+  return { s, e, t: ed.value.slice(s, e) };
+}
+function lineSel(){ const v = ed.value; let s = v.lastIndexOf("\n", ed.selectionStart - 1) + 1, e = v.indexOf("\n", ed.selectionEnd); if (ed.selectionEnd > ed.selectionStart && v[ed.selectionEnd - 1] === "\n") e = ed.selectionEnd - 1; if (e < 0) e = v.length; return { s, e, t: v.slice(s, e) }; }
+
+/* ================= formatting commands ================= */
+function toggle(which){
+  const sel = getSel(); if (!sel.t.trim()) return toast("Select some text first");
+  const inf = info(sel.t), plain = toPlain(sel.t);
+  let out;
+  if (which === "underline") out = restyle(plain, inf.key, !inf.ul, inf.st);
+  else if (which === "strike") out = restyle(plain, inf.key, inf.ul, !inf.st);
+  else {
+    const fl = FLAGS[inf.key] || { fam: P.serif ? "serif" : "sans", b: false, i: false };
+    const b = which === "bold" ? !fl.b : fl.b, i = which === "italic" ? !fl.i : fl.i;
+    const code = b && i ? "bi" : b ? "b" : i ? "i" : "n";
+    out = restyle(plain, FAM[fl.fam][code], inf.ul, inf.st);
+  }
+  replaceRange(sel.s, sel.e, out);
+}
+function setFont(key){
+  const sel = getSel(); if (!sel.t.trim()) return toast("Select some text first");
+  const inf = info(sel.t); replaceRange(sel.s, sel.e, restyle(toPlain(sel.t), key, inf.ul, inf.st));
+}
+function setCase(c){
+  const sel = getSel(false).t ? getSel(false) : lineSel(); if (!sel.t.trim()) return toast("Select some text first");
+  const inf = info(sel.t); let p = toPlain(sel.t);
+  if (c === "upper") p = p.toUpperCase();
+  if (c === "lower") p = p.toLowerCase();
+  if (c === "title") p = p.toLowerCase().replace(/(^|[\s\-("'“])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  if (c === "sentence") p = p.toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  replaceRange(sel.s, sel.e, restyle(p, inf.key, inf.ul, inf.st));
+}
+const KEYCAP = ["0️⃣","1️⃣","2️⃣","3️⃣","4️⃣","5️⃣","6️⃣","7️⃣","8️⃣","9️⃣","🔟"];
+const NUMRE = /^\s*(?:\d+[.)]|[𝟬-𝟵]+\.|(?:[0-9]️?⃣)+|🔟)\s+/u;
+function numLabel(n, style){
+  if (style === "keycap") return (n <= 10 ? KEYCAP[n] : String(n).split("").map((d) => KEYCAP[+d]).join("")) + " ";
+  if (style === "paren") return n + ") ";
+  if (style === "bold") return apply(String(n), "sansbold") + ". ";
+  return n + ". ";
+}
+function listify(kind){
+  const sel = lineSel(), lines = sel.t.split("\n"), filled = lines.filter((l) => l.trim());
+  if (!filled.length) { const b = kind === "numbers" ? numLabel(1, $("numSel").value) : (kind === "check" ? "✅" : $("bulletSel").value) + " "; return replaceRange(sel.s, sel.e, b + sel.t, false); }
+  const bullet = kind === "check" ? "✅ " : $("bulletSel").value + " ";
+  const has = (l) => kind === "numbers" ? NUMRE.test(l) : l.trimStart().startsWith(bullet.trim());
+  const strip = (l) => kind === "numbers" ? l.replace(NUMRE, "") : l.replace(/^\s*\S+\s?/, "");
+  const off = filled.every(has); let n = 0;
+  const out = lines.map((l) => { if (!l.trim()) return l; const base = has(l) || (!off && /^\s*([•▪➜👉🔹✔✅–◆\-*]|\d+[.)])\s/u.test(l)) ? strip(l) : l;
+    if (off) return base; n++; return (kind === "numbers" ? numLabel(n, $("numSel").value) : bullet) + base.trimStart(); }).join("\n");
+  replaceRange(sel.s, sel.e, out);
+}
+function clearStyle(){
+  const has = ed.selectionStart !== ed.selectionEnd, s = has ? ed.selectionStart : 0, e = has ? ed.selectionEnd : ed.value.length;
+  const t = ed.value.slice(s, e), p = toPlain(t); if (p === t) return toast("No styling to remove");
+  replaceRange(s, e, p, has); toast(has ? "Styling removed from the selection" : "Styling removed from the whole post");
+}
+function insertText(t){ const s = ed.selectionStart, e = ed.selectionEnd; replaceRange(s, e, t, false); }
+// ChatGPT / Claude drafts come with markdown; turn it into LinkedIn-friendly text
+function fromMarkdown(md){
+  let t = md.replace(/\r\n?/g, "\n");
+  t = t.replace(/^```[\s\S]*?```$/gm, (m) => apply(m.replace(/^```\w*\n?|```$/g, ""), "mono"));
+  t = t.replace(/^#{1,6}\s+(.+)$/gm, (m, a) => apply(a.replace(/\*\*|__/g, ""), "sansbold"));
+  t = t.replace(/\*\*\*(.+?)\*\*\*/g, (m, a) => apply(a, "sansbolditalic"));
+  t = t.replace(/\*\*(.+?)\*\*|__(.+?)__/g, (m, a, b) => apply(a || b, "sansbold"));
+  t = t.replace(/(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)/g, (m, p, a) => p + apply(a, "sansitalic"));
+  t = t.replace(/(^|[^\w])_(?!\s)([^_\n]+?)_(?!\w)/g, (m, p, a) => p + apply(a, "sansitalic"));
+  t = t.replace(/~~(.+?)~~/g, (m, a) => mark(a, ST));
+  t = t.replace(/`([^`\n]+)`/g, (m, a) => apply(a, "mono"));
+  t = t.replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/gm, "━━━━━━━━━━");
+  t = t.replace(/^([ \t]*)[-*+][ \t]+\[[xX]\][ \t]+/gm, "$1✅ ").replace(/^([ \t]*)[-*+][ \t]+\[[ \t]\][ \t]+/gm, "$1⬜ ");
+  t = t.replace(/^([ \t]*)[-*+][ \t]+/gm, "$1• ");
+  t = t.replace(/!\[[^\]]*\]\(([^)]+)\)/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)");
+  t = t.replace(/^>\s?/gm, "❝ ");
+  return t.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/* ================= toolbar wiring ================= */
+document.querySelector(".tb").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cmd]"); if (!b) return; const c = b.dataset.cmd;
+  if (["bold","italic","underline","strike"].includes(c)) toggle(c);
+  if (c === "bullets") listify("bullets"); if (c === "numbers") listify("numbers"); if (c === "check") listify("check");
+  if (c === "emoji") { const open = !$("emo").classList.toggle("hide"); b.classList.toggle("on", open); b.setAttribute("aria-expanded", open); return; }
+  if (c === "divider") insertText((ed.selectionStart && ed.value[ed.selectionStart - 1] !== "\n" ? "\n" : "") + "━━━━━━━━━━\n");
+  if (c === "clear") clearStyle();
+  if (c === "undo") { ed.focus(); document.execCommand("undo"); changed(); }
+  if (c === "redo") { ed.focus(); document.execCommand("redo"); changed(); }
+});
+// keep the selection when toolbar buttons are clicked
+document.querySelector(".tb").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+$("fontSel").onchange = (e) => { const v = e.target.value; e.target.value = ""; if (v) setFont(v); };
+$("caseSel").onchange = (e) => { const v = e.target.value; e.target.value = ""; if (v) setCase(v); };
+const EMOJI = ["👉","✅","🚀","💡","🎯","📈","🔥","🙌","👏","🙏","🤝","💪","🏆","🎉","📌","⭐","❤️","👇","⚡","📊","🧠","✨","→","✓","★","▸","•","—"];
+$("emo").innerHTML = EMOJI.map((m) => `<button data-e="${m}" aria-label="Insert ${m}">${m}</button>`).join("");
+$("emo").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+$("emo").onclick = (e) => { const b = e.target.closest("[data-e]"); if (b) insertText(b.dataset.e); };
+ed.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (!mod) return;
+  if (!e.shiftKey && k === "b") { e.preventDefault(); toggle("bold"); }
+  else if (!e.shiftKey && k === "i") { e.preventDefault(); toggle("italic"); }
+  else if (!e.shiftKey && k === "u") { e.preventDefault(); toggle("underline"); }
+  else if (e.shiftKey && k === "x") { e.preventDefault(); toggle("strike"); }
+  else if (e.shiftKey && (e.code === "Digit8" || k === "*")) { e.preventDefault(); listify("bullets"); }
+  else if (e.shiftKey && (e.code === "Digit7" || k === "&")) { e.preventDefault(); listify("numbers"); }
+  else if (k === "enter") { e.preventDefault(); copyPost(); }
+});
+$("mdBtn").onclick = () => {
+  const has = ed.selectionStart !== ed.selectionEnd, s = has ? ed.selectionStart : 0, e = has ? ed.selectionEnd : ed.value.length, t = ed.value.slice(s, e);
+  const out = fromMarkdown(t); if (out === t.trim() || !t.trim()) return toast("No markdown found");
+  replaceRange(s, e, out, has); toast("Markdown turned into LinkedIn styles");
+};
+// pasting a markdown draft: offer the conversion
+ed.addEventListener("paste", (e) => {
+  const t = e.clipboardData && e.clipboardData.getData("text/plain");
+  if (t && /\*\*[^*\n]+\*\*|^#{1,3}\s|^\s*[-*]\s/m.test(t)) setTimeout(() => toast("Looks like markdown. Press 'Convert ** markdown' to turn ** into bold"), 50);
+});
+
+/* ================= output and copy ================= */
+const output = () => {
+  let t = ed.value.replace(/[ \t]+$/gm, "");
+  if (P.keep) t = t.replace(/\n(?=\n)/g, "\n⠀");
+  return t.trim();
+};
+async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+  const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (x) {} a.remove(); return ok; } }
+async function copyPost(){
+  const t = output(); if (!t) return toast("Nothing to copy yet");
+  const ok = await copyText(t);
+  toast(ok ? "Copied. Paste it into LinkedIn with Ctrl + V" : "Couldn't copy. Select the text and copy it");
+  if (ok) ["copyBtn","mCopy"].forEach((id) => { const b = $(id); b.classList.add("done"); b.textContent = "✓ " + T("Copied"); clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); b.textContent = T("Copy post"); }, 1800); });
+}
+$("copyBtn").onclick = copyPost;
+$("mCopy").onclick = copyPost;
+$("mPrev").onclick = () => $("ph").scrollIntoView({ behavior: "smooth", block: "start" });
+$("copyOpenBtn").onclick = async () => {
+  const t = output(); if (!t) return toast("Nothing to copy yet");
+  await copyText(t);
+  window.open("https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(t), "_blank", "noopener");
+  toast("Copied. If the post box opens empty, press Ctrl + V");
+};
+$("keepSpace").checked = P.keep; $("keepSpace").onchange = (e) => { P.keep = e.target.checked; saveP(); };
+$("serifPref").checked = P.serif; $("serifPref").onchange = (e) => { P.serif = e.target.checked; saveP(); };
+$("clearAllBtn").onclick = (e) => {
+  const b = e.currentTarget; if (!ed.value) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = T("Tap again to clear"); setTimeout(() => { delete b.dataset.sure; b.textContent = T("Clear"); }, 3000); return; }
+  delete b.dataset.sure; b.textContent = T("Clear"); replaceRange(0, ed.value.length, "", false); toast("Cleared. Ctrl + Z brings it back");
+};
+
+/* ================= counts, preview, checks ================= */
+const fmtN = (n) => n.toLocaleString(LOC());
+function stats(t){
+  const plain = toPlain(t), words = (plain.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu) || []).length;
+  const letters = cps(t).filter((c) => /[\p{L}\p{N}]/u.test(c) || REV.has(c)).length, fancy = cps(t).filter((c) => REV.has(c)).length;
+  return { len: t.length, words, lines: t ? t.split("\n").length : 0, tags: (plain.match(/(^|\s)#[\p{L}\p{N}_]+/gu) || []).length,
+    fancyPct: letters ? Math.round(fancy / letters * 100) : 0, read: Math.max(0, Math.round(words / 238 * 60)), bangla: /[ঀ-৿]/.test(t) };
+}
+function linkify(t){
+  return esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|\s)(#[\p{L}\p{N}_\u{1D400}-\u{1D7FF}]+)/gmu, '$1<span class="tag">$2</span>')
+    .replace(/(^|\s)(@[\p{L}\p{N}_.\u{1D400}-\u{1D7FF}]+(?:\s[\p{Lu}\u{1D400}-\u{1D7FF}][\p{L}\u{1D400}-\u{1D7FF}]+)?)/gmu, '$1<span class="tag">$2</span>');
+}
+let expanded = false;
+function renderPreview(){
+  const t = output(), tx = $("pvText");
+  tx.innerHTML = t ? linkify(t) : '<span class="empty-pv">' + T("Your post will show here as people see it in the feed.") + '</span>';
+  tx.classList.toggle("clamp", !expanded);
+  requestAnimationFrame(() => {
+    const cut = !expanded && tx.scrollHeight > tx.clientHeight + 2;
+    $("pvMore").classList.toggle("hide", !cut); $("pvLess").classList.toggle("hide", !expanded);
+    $("foldInfo").textContent = t ? (cut ? T("People see the first 3 lines before “…see more” on {d}. Make them count.", { d: T(P.mobile ? "a phone" : "desktop") }) : T("The whole post fits before “…see more”.")) : "";
+  });
+}
+$("pvMore").onclick = () => { expanded = true; renderPreview(); };
+$("pvLess").onclick = () => { expanded = false; renderPreview(); };
+function setDevice(m){ P.mobile = m; saveP(); $("post").classList.toggle("mobile", m); $("pvMob").classList.toggle("on", m); $("pvDesk").classList.toggle("on", !m); renderPreview(); }
+$("pvDesk").onclick = () => setDevice(false); $("pvMob").onclick = () => setDevice(true);
+function initials(n){ return (n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0]).join("") || "YN").toUpperCase(); }
+function renderAvatar(){ const a = $("avatar"); if (P.photo) { a.style.backgroundImage = `url(${P.photo})`; a.textContent = ""; } else { a.style.backgroundImage = ""; a.textContent = initials(P.name); } }
+$("pvName").textContent = P.name; $("pvHead").textContent = P.head;
+["pvName","pvHead"].forEach((id) => {
+  $(id).addEventListener("input", () => { P[id === "pvName" ? "name" : "head"] = $(id).textContent.trim().slice(0, 120); saveP(); renderAvatar(); });
+  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
+});
+$("avatar").onclick = () => $("avatarFile").click();
+$("avatar").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("avatarFile").click(); } };
+$("avatarFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { const c = document.createElement("canvas"), s = Math.min(im.width, im.height); c.width = c.height = 96;
+    c.getContext("2d").drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 96, 96); P.photo = c.toDataURL("image/jpeg", .85); saveP(); renderAvatar(); URL.revokeObjectURL(u); }; im.src = u;
+};
+function renderCounts(st){
+  const lim = P.limit, pct = Math.min(100, st.len / lim * 100);
+  $("cChars").textContent = $("mChars").textContent = fmtN(st.len); $("cLimit").textContent = $("mLimit").textContent = fmtN(lim);
+  $("meterBar").style.width = pct + "%"; $("meter").classList.toggle("over", st.len > lim);
+  $("cWords").textContent = fmtN(st.words); $("cLines").textContent = fmtN(st.lines); $("cTags").textContent = fmtN(st.tags); $("cFancy").textContent = fmtN(st.fancyPct) + "%";
+  $("cRead").textContent = st.read >= 60 ? T("{n} min", { n: fmtN(Math.round(st.read / 60)) }) : T("{n} s", { n: fmtN(st.read) });
+}
+$("limitSel").value = String(P.limit); $("limitSel").onchange = (e) => { P.limit = +e.target.value; saveP(); changed(); };
+function renderChecks(t, st){
+  const out = []; const add = (k, icon, msg) => out.push(`<div class="ck ${k}"><i>${icon}</i><span>${esc(msg)}</span></div>`);
+  if (!t.trim()) { $("checks").innerHTML = '<div class="ck"><i>✍️</i><span>' + T("Start writing to see tips for your post.") + '</span></div>'; return; }
+  if (st.len > P.limit) add("warn", "⛔", T("Too long by {n} characters for this spot. LinkedIn won't take more than {m}.", { n: fmtN(st.len - P.limit), m: fmtN(P.limit) }));
+  else add("ok", "✅", T("{n} characters left.", { n: fmtN(P.limit - st.len) }));
+  const first = toPlain(t.trim().split("\n")[0] || "");
+  const hook = /\d|\?|!|[\u{1D5D4}-\u{1D7FF}]|^(why|how|what|stop|never|the truth|\d)/iu.test(t.trim().split("\n")[0] || "");
+  if (first.length > 140) add("warn", "🪝", T("Your first line is long. A short first line (under about 100 characters) reads better before “…see more”."));
+  else if (!hook) add("info", "🪝", T("Try a stronger first line: a number, a question or a bold result (like “GA up 20% in 30 days”)."));
+  else add("ok", "🪝", T("Good hook: the first line is short and stands out."));
+  const paras = toPlain(t).split(/\n\s*\n/), longP = paras.filter((p) => p.length > 350).length;
+  if (longP) add("info", "📏", longP > 1 ? T("{n} long paragraphs. Break them into shorter lines; most people read LinkedIn on a phone.", { n: fmtN(longP) }) : T("1 paragraph is long. Break it into shorter lines; most people read LinkedIn on a phone."));
+  if (st.fancyPct > 40) add("warn", "🔤", T("{n}% of the letters are styled. That's hard to read and LinkedIn search and screen readers skip styled letters. Keep it to headings and key words.", { n: fmtN(st.fancyPct) }));
+  else if (st.fancyPct > 0) add("ok", "🔤", T("Styling is used lightly. Good."));
+  if (st.tags > 2) add("info", "#️⃣", T("{n} hashtags. One or two focused ones look cleaner.", { n: fmtN(st.tags) }));
+  else if (st.tags === 0 && P.limit === 3000) add("info", "#️⃣", T("No hashtags yet. One or two relevant ones (like #Leadership) help people find the post."));
+  if (st.bangla) add("info", "অ", T("Bangla letters can't be made bold or italic with Unicode; only English letters and numbers change."));
+  if (/\n\s*\n\s*\n/.test(t) && !P.keep) add("info", "↕️", T("You have several empty lines in a row. LinkedIn may squeeze them. Tick “Keep extra empty lines” if you want them kept."));
+  $("checks").innerHTML = out.join("");
+}
+
+/* ================= style gallery ================= */
+const GAL = [
+  ["sansbold"],["bold"],["sansitalic"],["italic"],["sansbolditalic"],["bolditalic"],["sans"],["mono"],
+  ["boldscript"],["script"],["double"],["boldfraktur"],["fraktur"],["smallcaps"],["fullwidth"],["circled"],
+  ["ul","Underline"],["st","Strikethrough"],["bul","Bold underline"],["bst","Bold strikethrough"],["upper","UPPERCASE"],["boldupper","BOLD CAPS"]
+];
+const galFn = (k) => (p) => k === "ul" ? mark(p, UL) : k === "st" ? mark(p, ST) : k === "bul" ? mark(apply(p, "sansbold"), UL) : k === "bst" ? mark(apply(p, "sansbold"), ST)
+  : k === "upper" ? p.toUpperCase() : k === "boldupper" ? apply(p.toUpperCase(), "sansbold") : apply(p, k);
+let galAll = false;
+function galSource(){ const has = ed.selectionStart !== ed.selectionEnd; return { has, s: has ? ed.selectionStart : 0, e: has ? ed.selectionEnd : ed.value.length }; }
+function renderGallery(){
+  const src = galSource(), raw = ed.value.slice(src.s, src.e), p = toPlain(raw) || "Your text in every style";
+  $("galSrc").textContent = T(src.has ? "selected text" : "whole post");
+  const list = galAll ? GAL : GAL.slice(0, 8), sample = p.length > 220 ? p.slice(0, 220) + "…" : p;
+  $("gal").innerHTML = list.map(([k, name]) => `<div class="st"><div class="top"><b>${esc(T(name || MAPS[k].name))}</b>
+      <button class="sm" data-use="${k}">${T("Use")}</button><button class="sm" data-copy="${k}">${T("Copy")}</button></div><div class="sx">${esc(galFn(k)(sample))}</div></div>`).join("");
+  $("galToggle").textContent = galAll ? T("Show fewer") : T("Show all {n}", { n: fmtN(GAL.length) });
+}
+$("galToggle").onclick = () => { galAll = !galAll; renderGallery(); };
+let galSel = null;
+$("gal").addEventListener("mousedown", () => { galSel = galSource(); });
+$("gal").onclick = async (e) => {
+  const u = e.target.closest("[data-use]"), c = e.target.closest("[data-copy]"); if (!u && !c) return;
+  const src = galSel || galSource(), raw = ed.value.slice(src.s, src.e); if (!raw.trim()) return toast("Write something first");
+  const out = galFn((u || c).dataset.use || (u || c).dataset.copy)(toPlain(raw));
+  if (c) return toast(await copyText(out) ? "Copied this style" : "Couldn't copy");
+  replaceRange(src.s, src.e, out, src.has); toast("Style applied");
+};
+document.addEventListener("selectionchange", () => { if (document.activeElement === ed) { clearTimeout(gT); gT = setTimeout(renderGallery, 150); } });
+let gT;
+
+/* ================= templates ================= */
+const B = (s) => apply(s, "sansbold");
+const TEMPLATES = [
+  ["Team win", `${B("Big win for [team] 🎉")}\n\n[One line on what we achieved, with a number.]\n\n${B("What worked:")}\n👉 [Point 1]\n👉 [Point 2]\n\nProud of every one of you. 🙏\n\n#Leadership #Sales`],
+  ["Field update", `${B("From the field today: [headline]")}\n\n[Two short lines on what happened.]\n\n${B("Key takeaway:")} [one line]\n\n#Telecom`],
+  ["Quick lesson", `${B("One thing [N] years in sales taught me:")}\n\n[The lesson in one line.]\n\n[Two short lines on why.]\n\nWhat would you add? 👇\n\n#Leadership`],
+  ["Course or certificate", `${B("Just completed: [course or certificate] ✅")}\n\n[One line on what I learned.]\n\n${B("Next:")} [how I will use it]\n\n#DataAnalytics`],
+  ["Achievement or milestone", `${B("[Big news in one short line]")} 🎉\n\n[What you achieved, in one or two sentences.]\n\nWhat made it possible:\n\n• [Reason 1]\n• [Reason 2]\n• [Reason 3]\n\nThank you [people or team] for [what they did]. 🙏\n\n[One line on what's next.]\n\n#[Hashtag] #[Hashtag]`],
+  ["Lesson learned", `${B("[A lesson I learned the hard way]:")}\n\n[One sentence on the situation.]\n\n[What happened, in two or three short lines.]\n\nWhat I'd tell anyone in the same spot:\n\n1. [Lesson 1]\n2. [Lesson 2]\n3. [Lesson 3]\n\nHave you faced something like this? 👇\n\n#[Hashtag] #[Hashtag]`],
+  ["Tips list", `${B("[Number] [things] that [result]:")}\n\n1️⃣ ${B("[Tip 1]")}\n[One line why it works]\n\n2️⃣ ${B("[Tip 2]")}\n[One line why it works]\n\n3️⃣ ${B("[Tip 3]")}\n[One line why it works]\n\n♻️ Repost if this helps someone in your network.\n\n#[Hashtag] #[Hashtag]`],
+  ["New role or announcement", `${B("I'm happy to share that I'm starting a new position as [role] at [company]!")}\n\n[One line on what you'll be doing.]\n\nA big thank you to [people] for [support].\n\nLooking forward to [what's next]. 🚀\n\n#NewBeginnings #[Hashtag]`],
+  ["Team shout-out", `${B("Proud of this team.")} 👏\n\n[What the team did, in one or two lines, with a number if you have one.]\n\nSpecial thanks to:\n\n👉 [Name] for [contribution]\n👉 [Name] for [contribution]\n👉 [Name] for [contribution]\n\n[One line on why it matters.]\n\n#Teamwork #Leadership`],
+  ["Question to the network", `${B("[Ask a clear question?]")}\n\n[One or two lines of context: why you're asking.]\n\nMy take: [your short opinion].\n\nWhat would you add? Tell me in the comments. 👇\n\n#[Hashtag] #[Hashtag]`]
+];
+const drawTemplates = () => $("tpls").innerHTML = TEMPLATES.map(([n, t], i) => `<button class="tp" data-tp="${i}"><b>${esc(T(n))}</b><span>${esc(t)}</span></button>`).join("");
+drawTemplates();
+$("tpls").onclick = (e) => {
+  const b = e.target.closest("[data-tp]"); if (!b) return; const t = TEMPLATES[+b.dataset.tp][1];
+  if (ed.value.trim() && !b.dataset.sure) { b.dataset.sure = 1; b.querySelector("b").textContent = T("Tap again: this replaces your text"); setTimeout(() => { delete b.dataset.sure; b.querySelector("b").textContent = T(TEMPLATES[+b.dataset.tp][0]); }, 3000); return; }
+  delete b.dataset.sure; b.querySelector("b").textContent = T(TEMPLATES[+b.dataset.tp][0]);
+  replaceRange(0, ed.value.length, t, false); ed.setSelectionRange(0, 0); ed.scrollIntoView({ behavior: "smooth", block: "center" }); toast("Template added. Replace the [brackets]");
+};
+
+/* ================= drafts and autosave ================= */
+let drafts = load("lf:drafts", []);
+function renderDrafts(){
+  $("draftCount").textContent = fmtN(drafts.length);
+  const f = (t) => new Date(t).toLocaleString(LANG === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  $("drafts").innerHTML = drafts.length ? `<table><tbody>${drafts.map((d) => `<tr><td><b>${esc(d.title)}</b><div class="hint">${f(d.at)} · ${T("{n} characters", { n: fmtN(d.text.length) })}</div></td>
+    <td style="white-space:nowrap;text-align:right"><button class="sm" data-open="${d.id}">${T("Open")}</button> <button class="sm danger" data-del="${d.id}">${T("Delete")}</button></td></tr>`).join("")}</tbody></table>`
+    : '<p class="hint" style="margin:0">' + T("No drafts yet. Press “Save draft” to keep a post for later.") + '</p>';
+}
+$("saveDraftBtn").onclick = () => {
+  const t = ed.value; if (!t.trim()) return toast("Nothing to save yet");
+  const title = toPlain(t.trim().split("\n")[0]).slice(0, 70) || "Draft";
+  drafts.unshift({ id: uid(), at: Date.now(), title, text: t }); drafts = drafts.slice(0, 50); save("lf:drafts", drafts); renderDrafts(); toast("Draft saved");
+};
+$("drafts").onclick = (e) => {
+  const o = e.target.closest("[data-open]"), d = e.target.closest("[data-del]");
+  if (o) { const x = drafts.find((y) => y.id === o.dataset.open); replaceRange(0, ed.value.length, x.text, false); ed.scrollIntoView({ behavior: "smooth", block: "center" }); toast("Draft opened"); }
+  if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = T("Sure?"); setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = T("Delete"); } }, 3000); return; }
+    drafts = drafts.filter((y) => y.id !== d.dataset.del); save("lf:drafts", drafts); renderDrafts(); }
+};
+let aT;
+function changed(){
+  const t = ed.value, st = stats(t);
+  renderCounts(st); renderPreview(); renderChecks(t, st);
+  $("saved").textContent = T("Saving…"); clearTimeout(aT); aT = setTimeout(() => { save("lf:current", t); $("saved").textContent = T("Saved"); renderGallery(); }, 400);
+}
+ed.addEventListener("input", changed);
+const flush = () => save("lf:current", ed.value);
+addEventListener("pagehide", flush); document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+
+/* ================= theme, install, help ================= */
+const THEMES = ["auto","light","dark"];
+function applyTheme(){ const t = load("lf:theme", "auto"); document.documentElement.dataset.theme = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t; $("themeBtn").innerHTML = (t === "dark" ? "🌙" : t === "light" ? "☀️" : "🌓") + '<span class="lbl"> ' + esc(T("Theme: {t}", { t: T(t[0].toUpperCase() + t.slice(1)) })) + "</span>"; $("themeBtn").title = T("Theme: {t}", { t: T(t[0].toUpperCase() + t.slice(1)) }); }
+$("themeBtn").onclick = () => { const t = load("lf:theme", "auto"); save("lf:theme", THEMES[(THEMES.indexOf(t) + 1) % 3]); applyTheme(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+let installEvt = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("installBtn").classList.remove("hide"); });
+$("installBtn").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("installBtn").classList.add("hide"); };
+$("helpBtn").onclick = () => $("help").showModal(); $("helpClose").onclick = () => $("help").close();
+if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ================= language switch ================= */
+function setLang(l){
+  LANG = l; try { localStorage.setItem("lf:lang", l); } catch (e) {}
+  applyLangStatic(); applyTheme(); drawTemplates(); renderDrafts(); renderGallery(); changed();
+}
+$("langBtn").onclick = () => setLang(LANG === "bn" ? "en" : "bn");
+
+/* ================= start ================= */
+applyLangStatic(); applyTheme(); renderAvatar(); renderDrafts();
+// text shared from another app (installed app on Android) arrives in the address
+const q = new URLSearchParams(location.search), shared = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n").trim();
+ed.value = shared || load("lf:current", "");
+if (shared) history.replaceState(null, "", location.pathname);
+setDevice(!!P.mobile); changed(); renderGallery();
+</script>
+</body>
+</html>

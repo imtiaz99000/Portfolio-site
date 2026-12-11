@@ -11,3 +11,6 @@ Each push stores a full copy of the site on Vercel (Hobby plan: 10 GB Deployment
 
 ## BD Telecom
 The BD Telecom data hub moved to its own repo and site, telecom.imtiazkarim.com, in November 2026. `vercel.json` redirects every old /bd-telecom/ address there (301). Its PDFs still live on this repo's `static-assets` branch.
+
+## Text Formatter
+`tools/text-formatter/` is a copy of the Text Formatter app from the private repo `imtiaz99000/apple.imtiazkarim.com` (apple.imtiazkarim.com). Differences: SEO tags instead of noindex, the developer name links home, and its service worker uses its own `tf-` cache names and only clears those (so it never deletes PixelShrink's caches). When the app changes there, copy `index.html` over again and keep these edits, then bump `SHELL` in `sw.js`.
