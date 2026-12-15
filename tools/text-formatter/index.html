@@ -339,6 +339,26 @@ button.primary.done{background:var(--ok);border-color:var(--ok);color:#fff}
         <div class="tx"><span class="by">Developed by</span><strong data-noi18n><a href="/" style="color:inherit;text-decoration:none">Mohd Imtiaz Karim</a></strong><span class="role" data-noi18n>Direct Channel Manager, Robi Axiata PLC</span></div>
       </div>
       <div class="cr">Your text stays in this browser. Nothing is uploaded.</div>
+<div class="ik-vc" id="ikVc" hidden aria-live="polite" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;opacity:.8;margin-top:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="ikVcT"></span></div>
+<script>
+/* Visitor counter: counts each browser once (Abacus, a free counter API, same as imtiazkarim.com).
+   It sends no personal data, only the count. Local test pages only read it. Hidden if the service can't be reached. */
+(function(){
+  var el=document.getElementById('ikVc'),tx=document.getElementById('ikVcT');if(!el||!tx||!window.fetch)return;
+  var api='https://abacus.jasoncameron.dev/',key='imtiazkarim.com/text-formatter',flag='ik_vc_imtiazkarim_com_text_formatter',mode='auto',val=null,seen=false;
+  var local=/^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
+  try{seen=localStorage.getItem(flag)==='1'}catch(e){}
+  function bn(){return mode==='bn'||(mode==='auto'&&/^bn/i.test(document.documentElement.lang||''))}
+  function paint(){if(val==null)return;var b=bn();tx.textContent=b?('এখন পর্যন্ত '+val.toLocaleString('bn-BD')+' জন ভিজিটর'):(val.toLocaleString('en-US')+(val===1?' visitor':' visitors')+' so far');el.hidden=false}
+  if(mode==='auto'&&window.MutationObserver)new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  var hit=!seen&&!local,ctl=window.AbortController?new AbortController():null;if(ctl)setTimeout(function(){ctl.abort()},8000);
+  fetch(api+(hit?'hit/':'get/')+key,ctl?{signal:ctl.signal,cache:'no-store'}:{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+    if(typeof d.value!=='number'||d.value<1)return;
+    if(hit){try{localStorage.setItem(flag,'1')}catch(e){}}
+    val=d.value;paint();
+  }).catch(function(){});
+})();
+</script>
     </div>
   </footer>
 </div>
