@@ -36,6 +36,16 @@
       "permanent": true
     },
     {
+      "source": "/bd-telecom/",
+      "destination": "https://telecom.imtiazkarim.com/",
+      "permanent": true
+    },
+    {
+      "source": "/bd-telecom/:path*/",
+      "destination": "https://telecom.imtiazkarim.com/:path*/",
+      "permanent": true
+    },
+    {
       "source": "/bd-telecom/:path*",
       "destination": "https://telecom.imtiazkarim.com/:path*",
       "permanent": true
